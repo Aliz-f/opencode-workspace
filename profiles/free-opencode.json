@@ -1,5 +1,5 @@
 {
-  "description": "Signed-out OpenCode free tier; do not connect a paid Console account.",
+  "description": "Signed-out OpenCode free tier; do not connect a paid Console account. All provider/account routes remain permitted; defaults do not enforce cost or network isolation.",
   "worker_model": "opencode/big-pickle",
   "requires_acknowledgement": false
 }

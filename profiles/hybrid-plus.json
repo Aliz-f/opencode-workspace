@@ -1,5 +1,5 @@
 {
-  "description": "Opt-in ChatGPT subscription supervisor, signed-out OpenCode free workers. Subscription identity and billing must be verified manually.",
+  "description": "Opt-in ChatGPT subscription supervisor, signed-out OpenCode free workers. Subscription identity and billing must be verified manually. All provider/account routes remain permitted; defaults do not enforce cost or network isolation.",
   "worker_model": "opencode/big-pickle",
   "requires_supervisor_model": true,
   "requires_acknowledgement": true

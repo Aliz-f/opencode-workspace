@@ -8,7 +8,7 @@ Do not change several layers at once. Isolate install, configuration, model rout
 | Global config not loaded | `opencode debug paths config`; check `XDG_CONFIG_HOME`, V2 vs V1 channel, actual server user, and duplicate JSON/JSONC. |
 | Install refuses existing config | This is deliberate; merge existing file manually or review `--replace` backup. Installer never edits project Git or credentials. |
 | Invalid schema/policy warning | Run `scripts/validate.py` with actual matching schema and inspect server logs. V2 can drop invalid policy while applying rest; don't ignore warnings. |
-| Provider hidden | Check global policy and provider/account source. `/connect` is intentionally unavailable for other providers in free-only profile; apply intended profile before connecting. |
+| Provider hidden | Check global policy and provider/account source. Run `open-providers --acknowledge-billing --dry-run` with the workspace helper to preview migration of legacy restrictions; then apply, restart and verify managed policy and authentication. Profiles no longer restrict provider choices. |
 | OpenCode free model unavailable | Confirm signed-out tier, `OPENCODE_DISABLE_FREE_MODELS` on server, exact ID and current pricing. Do not connect a paid Console account as a workaround; choose verified free/local route. |
 | Wrong model after update | Existing session retains its model; check `/models`, command agent model and project overrides; restart service after active work and create new session. |
 | Child inherits premium | Check explicit worker `agents.<id>.model`, agent ID, project override and newly introduced agents. Stop and reconfigure. Model changes alone aren't a hard price firewall. |

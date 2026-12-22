@@ -20,12 +20,13 @@ Global options go **before** the subcommand:
 | Option | Meaning |
 |---|---|
 | `--config-dir PATH` | Override the installed global directory for tests or other setup; check `opencode debug paths config`. |
-| `--source` | For `models`, `set-model`, `profile`, read or modify tracked `global/opencode.json` instead of installed JSON. Installation still copies from source. |
+| `--source` | For `models`, `set-model`, `profile`, `open-providers`, read or modify tracked `global/opencode.json` instead of installed JSON. Installation still copies from source. |
 | `install-global/init-project --dry-run` | Preflight, print actions, no writes. |
 | `install-global/init-project --replace` | Deliberately back up and replace differing template files, not a deep merge. |
 | `set-model ROLE ID` | `all`, `default`, `supervisor`, named worker or managed built-in; role model updates are explicit. |
-| `profile NAME` | Reset managed model IDs and the three routing policy actions from profile. |
-| `--acknowledge-billing` | Required on hybrid/verified-cloud and nonlocal/non-OpenCode model switch; confirms the operator checked account risk. It does not configure billing. |
+| `profile NAME` | Reset managed model IDs and open the three provider/integration policy actions. |
+| `open-providers` | Migrate only the three global routing policy actions to wildcard allow; preserve all other settings. |
+| `--acknowledge-billing` | Required on open-providers, hybrid/verified-cloud and nonlocal/non-OpenCode model switch; confirms the operator checked account risk. It does not configure billing. |
 
 `--source` creates private ignored `.workspace-backups` inside `global/`. For live config updates, use installed target and integrate/review safe source changes if needed. The validator/test suite intentionally expects the checked-in source default to remain free; for a different source template update tests/contracts consciously or restore the signed-out free profile before committing.
 
@@ -55,6 +56,15 @@ python3 -m unittest discover -s tests -v
 
 Validation checks schema of global/project files, disabled MCP examples, full agent/command definitions and generated profiles; also checks role contracts, skill metadata and relative Markdown links. Official schema may move forward beyond your installed release; for reproduction supply matching schema. No credentials/model calls. Offline helper tests exercise installation in temporary dirs, JSONC conflicts, backups, symlinks, model routing and deterministic gate. See [Tests](../tests/README.md) and [Compatibility](../docs/compatibility.md).
 
+## Open providers without resetting existing routes
+
+```bash
+python3 scripts/workspace.py open-providers --acknowledge-billing --dry-run
+python3 scripts/workspace.py open-providers --acknowledge-billing
+```
+
+Global-only, strict JSON; dry-run does not write. The migration replaces only provider.use, integration.use and integration.connect rules with wildcard allows. It backs up actual changes, is idempotent and preserves all other settings and existing project files. Project routing inherits global allows; managed policy and authentication still apply. It neither connects accounts nor guarantees free usage.
+
 ## Safe upgrades without replacing owner config
 
 ```bash
@@ -77,9 +87,9 @@ python3 scripts/workspace.py --project /path/to/project unset-model tester
 
 Options `--config-dir`, `--source` and `--project` precede subcommands. `--source` and `--project` are mutually exclusive. `--config-dir` selects the associated global config for JSON inspection/policy checks. `--project` targets strict JSON only, in existing root or .opencode config, or creates one minimal file. It refuses JSONC or competing same-directory formats; if an ancestor .opencode config would override an existing direct project config, merge manually. It does not create an override when unsetting an absent file. Backups of project model changes are stored under the selected global config's `.workspace-backups/project-routes/` outside the project. Use the printed backup path to restore manually.
 
-`models` in project mode shows static JSON routes and source paths in V2 order, including inherited global and ancestor JSON. It labels a model denied by the global JSON provider rule. It does not parse Markdown agents, system/Console settings, auth, live catalog, environment substitutions, or selected sessions; no claim of effective runtime configuration. Verify exact IDs, prices and actual child models. A JSON-declared custom agent ID can be changed explicitly; the helper does not create the agent or authorize delegation. `all` changes the managed roles/built-ins only; it does not rewrite arbitrary custom agents. `supervisor` sets both its explicit model and root default; `unset-model supervisor` removes both overrides from the selected project JSON, not from other layers. `unset-model default` removes root only. Global unset is not supported. `set-model`, `unset-model` and `profile` support `--dry-run` (no file write or backup). Profiles apply to global config only. The helper requires an explicit provider allow and no later matching global deny; this is conservative static validation, not managed policy or account authorization.
+`models` in project mode shows static JSON routes and source paths in V2 order, including inherited global and ancestor JSON. It labels a model denied by the inspected JSON provider rules. It does not parse Markdown agents, system/Console settings, auth, live catalog, environment substitutions, or selected sessions; no claim of effective runtime configuration. Verify exact IDs, prices and actual child models. A JSON-declared custom agent ID can be changed explicitly; the helper does not create the agent or authorize delegation. `all` changes the managed roles/built-ins only; it does not rewrite arbitrary custom agents. `supervisor` sets both its explicit model and root default; `unset-model supervisor` removes both overrides from the selected project JSON, not from other layers. `unset-model default` removes root only. Global unset is not supported. `set-model`, `unset-model` and `profile` support `--dry-run` (no file write or backup). Profiles apply to global config only. The helper rejects a final matching JSON provider deny; unmatched actions are allowed; this is conservative static validation, not managed policy or account authorization.
 
-Preflight uses Git read-only commands without optional locks. It refuses Home/root and ambiguous repo locations and requires an explicit `--allow-no-git` exception for non-Git examples; it reports unborn HEAD, dirty state and TODO instruction fields without scanning unrelated files. It does not execute project tests or initialize Git. See [validation](../docs/upgrade-and-validation.md).
+Preflight uses Git read-only commands without optional locks. It refuses Home/root and ambiguous repo locations and requires an explicit `--allow-no-git` exception for non-Git examples; it reports global JSON routing openness (or missing/custom/conflicting config), warns about billing, and reports unborn HEAD, dirty state and TODO instruction fields without scanning unrelated files. It does not execute project tests or initialize Git. See [validation](../docs/upgrade-and-validation.md).
 
 ### Machine-readable gate evidence
 

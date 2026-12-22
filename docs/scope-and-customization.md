@@ -13,7 +13,7 @@ For ordinary config fields, user global comes first, then directly named project
 /etc/opencode/opencode.json        # managed machine overrides if present
 ```
 
-Policies differ: global and managed policies are evaluated after project policies, so a project cannot re-enable a globally denied provider. Within one file the last matching policy wins. Permissions have their own ordering: common rules first, then agent-specific appended rules, last match wins; policies can block even saved permission approvals. Instructions combine as text, no automated semantic conflict solver. See [configuration](https://opencode.ai/docs/config/) and [policies](https://opencode.ai/docs/policies/).
+Policies differ: global and managed policies are evaluated after project policies, so a project cannot re-enable a globally denied provider. Within one file the last matching policy wins. The workspace now ends its global routing policies with wildcard allows for provider use, integration use and integration connect; these also supersede matching project denies. Managed policy may still block them. Run the global open-providers migration once for existing installations; project routing does not require separate provider allow rules. Permissions have their own ordering: common rules first, then agent-specific appended rules, last match wins; policies can block even saved permission approvals. Instructions combine as text, no automated semantic conflict solver. See [configuration](https://opencode.ai/docs/config/) and [policies](https://opencode.ai/docs/policies/).
 
 ## 2. Which mechanism should I use?
 
@@ -80,7 +80,7 @@ Do not duplicate the global policy or every agent file. If you truly need a proj
 
 ## 8. Provider and tool settings without extra roles
 
-To add a custom compatible endpoint, use `providers.<id>` with V2's `package`, `settings.baseURL`, and `models`, only when documented and safe. A provider ID must be allowed by global policy; model key and backend `modelID` can differ. Set true context/output limits and tool capabilities only with evidence. V2 supports automatic local discovery for Ollama/LM Studio/vLLM, so don't invent an adapter for engines it already supports. See [providers](https://opencode.ai/docs/providers/) and [models](https://opencode.ai/docs/models/).
+To add a custom compatible endpoint, use `providers.<id>` with V2's `package`, `settings.baseURL`, and `models`, only when documented and safe. All provider IDs are eligible by default under the shipped wildcard policy; managed restrictions and authentication still apply. The model key and backend `modelID` can differ. Set true context/output limits and tool capabilities only with evidence. V2 supports automatic local discovery for Ollama/LM Studio/vLLM, so don't invent an adapter for engines it already supports. See [providers](https://opencode.ai/docs/providers/) and [models](https://opencode.ai/docs/models/).
 
 `websearch`, `media`, `snapshots`, `formatter`, `lsp`, and `references` may be added when needed. This repo chooses disabled web search by policy so adding web search settings alone won't re-enable it; read [security](security-and-cost.md) before changing. `experimental` features may change; do not depend on them for core lifecycle or free-only enforcement. Enabling a feature does not grant tool permissions.
 

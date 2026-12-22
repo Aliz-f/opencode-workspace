@@ -242,27 +242,17 @@
     {
       "action": "provider.use",
       "resource": "*",
-      "effect": "deny"
-    },
-    {
-      "action": "provider.use",
-      "resource": "opencode",
       "effect": "allow"
     },
     {
       "action": "integration.use",
       "resource": "*",
-      "effect": "deny"
-    },
-    {
-      "action": "integration.use",
-      "resource": "opencode",
       "effect": "allow"
     },
     {
       "action": "integration.connect",
       "resource": "*",
-      "effect": "deny"
+      "effect": "allow"
     }
   ],
   "model": "opencode/big-pickle",

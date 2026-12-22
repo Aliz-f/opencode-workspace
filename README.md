@@ -76,14 +76,23 @@ Python 3.10+ and Git are sufficient for the helper. It uses the Python standard 
 
 ### 3. Verify the default free route
 
-On the first launch, do **not** connect an OpenCode Console billing account. The default global config allows the signed-out `opencode` integration and blocks other normal inference providers. `opencode/big-pickle` was listed at zero input/output price in the OpenCode Console catalog on the documentation baseline; availability and pricing are temporary. If free models are hidden by `OPENCODE_DISABLE_FREE_MODELS`, unset it in the server environment and restart the service. Check the actual account and `/models` catalog before submitting code.
+On the first launch, do **not** connect an OpenCode Console billing account. The default global config permits all providers and integrations, including connected accounts and custom endpoints. Its explicit model routes still prefer the free signed-out OpenCode tier. `opencode/big-pickle` was listed at zero input/output price in the OpenCode Console catalog on the documentation baseline; availability and pricing are temporary. If free models are hidden by `OPENCODE_DISABLE_FREE_MODELS`, unset it in the server environment and restart the service. Check the actual account and `/models` catalog before submitting code.
 
 ```bash
 python3 scripts/workspace.py models
 opencode
 ```
 
-Inside the TUI: `/models` → verify model ID and free/signed-out route → select the free model in a new session. First test in a disposable repository using a harmless prompt. Stop if unexpected models, an account, or a non-free route appears. A missing root default can cause OpenCode to select another available model, so the provider/integration restriction is intentional. See [Model profiles](profiles/README.md) for all modes and limitations.
+For an existing installation, run the targeted migration after pulling this repository (no profile reset or project replacement needed):
+
+```bash
+python3 scripts/workspace.py open-providers --acknowledge-billing --dry-run
+python3 scripts/workspace.py open-providers --acknowledge-billing
+```
+
+This changes only three routing policy actions and preserves existing role assignments, provider settings, MCP, security policies and project files. See [upgrade guide](docs/upgrade-and-validation.md).
+
+Inside the TUI: `/models` → verify model ID and free/signed-out route → select the free model in a new session. First test in a disposable repository using a harmless prompt. Stop if unexpected models, an account, or a non-free route appears. A missing root default can cause OpenCode to select another available model. Open provider access is not a billing firewall. See [Model profiles](profiles/README.md) for all modes and limitations.
 
 ### 4. Set up any project
 
@@ -162,7 +171,7 @@ Schema validation downloads only the public configuration schema, never sends a 
 
 ## Safety and spending boundaries
 
-Default policy limits normal provider routing and signed-out account selection, disables warming, web search, automations, repository push and remote pairing, and requests approval for most edits and shell execution. OpenCode cannot act as an OS sandbox, provider billing system, or comprehensive data-loss prevention layer. Projects can contain executable plugins, command templates, MCP servers, tests or malicious instructions. Inspect them before opening untrusted repositories. Free cloud models still receive source code and prompts; never submit private or regulated code without authorization. The local profile needs Ollama cloud disabled, a local tag, and network isolation when confidentiality requires it. Hybrid/profile routing can consume subscription or API allowance; verify the exact authentication source and billing state first.
+Default model routes prefer free models; provider/account selection is unrestricted by the workspace. Tool and extension policies still apply. The configuration disables warming, web search, automations, repository push and remote pairing, and requests approval for most edits and shell execution. OpenCode cannot act as an OS sandbox, provider billing system, or comprehensive data-loss prevention layer. Projects can contain executable plugins, command templates, MCP servers, tests or malicious instructions. Inspect them before opening untrusted repositories. Free cloud models still receive source code and prompts; never submit private or regulated code without authorization. The local profile needs Ollama cloud disabled, a local tag, and network isolation when confidentiality requires it. Hybrid/profile routing can consume subscription or API allowance; verify the exact authentication source and billing state first.
 
 ## Upstream links
 

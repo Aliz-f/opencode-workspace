@@ -3,5 +3,6 @@
   "mcp": {
     "servers": {}
   },
-  "instructions": []
+  "instructions": [],
+  "policies": []
 }

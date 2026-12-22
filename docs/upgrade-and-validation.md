@@ -10,6 +10,16 @@ Finish active tasks and close OpenCode clients before replacing runtime definiti
 git status --short
 git pull --ff-only
 python3 -m unittest discover -s tests -v
+python3 scripts/workspace.py open-providers --acknowledge-billing --dry-run
+# Review the preview first, then apply:
+python3 scripts/workspace.py open-providers --acknowledge-billing
+```
+
+This targeted migration is sufficient for the provider-access update. It backs up and changes only the three global routing policy actions, retaining existing model assignments, account/provider settings, MCP and security rules. Projects inherit the global allows without touching their files. JSONC or competing config files require a manual merge; managed policies can override these allows. All providers become eligible, including paid accounts; verify billing before use.
+
+For other agent/skill/template upgrades only, preview separately:
+
+```bash
 python3 scripts/workspace.py install-global --keep-config --replace --dry-run
 ```
 
@@ -99,7 +109,7 @@ If Git and other checks are applicable, add each approved check as a separate `-
 
 ## 6. Optional: use your subscription supervisor in just one project
 
-Only after a successful free run, follow [Hybrid profile with free global default](../profiles/README.md#hybrid-with-a-free-global-default-recommended). This permits the OpenAI integration globally but keeps all managed global model *assignments* free; set the verified OpenAI supervisor ID in one project after subscription OAuth sign-in. It is not a role-level billing firewall. Before sending project code, verify the specific OpenAI sign-in account is the intended subscription, not API billing, and explicit free model routes for every worker. Record actual child models, account and observed usage. Then return to free-only and restore the project model.
+Only after a successful free run, follow [Hybrid profile with free global default](../profiles/README.md#hybrid-with-a-free-global-default-recommended). All providers and integrations are already globally permitted; this optional profile resets all managed global model *assignments* to free; set the verified OpenAI supervisor ID in one project after subscription OAuth sign-in. It is not a role-level billing firewall. Before sending project code, verify the specific OpenAI sign-in account is the intended subscription, not API billing, and explicit free model routes for every worker. Record actual child models, account and observed usage. Then restore the free project model if desired; provider access remains open.
 
 ## 7. Optional matrix for ongoing evaluation
 
@@ -118,4 +128,4 @@ For each run record date, OpenCode client/server version, actual model ID/varian
 
 ## Rollback
 
-Finish active sessions. Restore only affected backed-up files after comparing them with current customizations; don't overwrite new user changes. Restart/fresh session. To disable normal OpenAI routing, restore the free-only profile deliberately (it resets managed global routes; record custom choices first) and remove or restore any project OpenAI overrides. Confirm the live model catalog and account state before sending another prompt. No automatic push, merge, or account change occurs.
+Finish active sessions. Restore only affected backed-up files after comparing them with current customizations; don't overwrite new user changes. Restart/fresh session. To restore free default assignments, apply the free profile deliberately (it resets managed global routes; record custom choices first) and remove or restore any project paid overrides. This does not disable providers; use separate deliberate global/managed deny rules or disconnect accounts if blocking is needed. A later profile or migration will replace custom user-level routing rules. Confirm the live model catalog and account state before sending another prompt. No automatic push, merge, or account change occurs.

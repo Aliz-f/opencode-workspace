@@ -1,5 +1,5 @@
 {
-  "description": "Local Ollama on loopback; pull the real local tag first, disable cloud in Ollama, then verify tools.",
+  "description": "Local Ollama on loopback; pull the real local tag first, disable cloud in Ollama, then verify tools. All provider/account routes remain permitted; defaults do not enforce cost or network isolation.",
   "worker_model": "ollama/qwen3:4b",
   "requires_acknowledgement": false
 }

@@ -28,9 +28,8 @@ class Routes(unittest.TestCase):
         self.assertEqual(self.config["default_agent"], "supervisor")
         for role in (*workspace.ROLES, *workspace.BUILTINS):
             self.assertEqual(self.config["agents"][role]["model"], "opencode/big-pickle")
-        self.assertIn(workspace.policy("integration.use", "*", "deny"), self.config["policies"])
-        self.assertIn(workspace.policy("integration.use", "opencode", "allow"), self.config["policies"])
-        self.assertNotIn(workspace.policy("provider.use", "openai", "allow"), self.config["policies"])
+        self.assertTrue(workspace.routing_is_open(self.config))
+        self.assertEqual([r for r in self.config["policies"] if r["action"] in workspace.ROUTING_ACTIONS], [workspace.policy(a, "*", "allow") for a in workspace.ROUTING_ACTIONS])
         self.assertFalse(self.config["warming"])
 
     def test_hybrid_needs_ack_and_model(self):
@@ -45,8 +44,7 @@ class Routes(unittest.TestCase):
         for name in (*workspace.ROLES, *workspace.BUILTINS):
             target = "openai/test-model" if name == "supervisor" else "opencode/big-pickle"
             self.assertEqual(result["agents"][name]["model"], target)
-        self.assertIn(workspace.policy("integration.use", "openai#*", "allow"), result["policies"])
-        self.assertNotIn(workspace.policy("integration.use", "openai", "allow"), result["policies"])
+        self.assertTrue(workspace.routing_is_open(result))
         self.assertEqual(workspace.profile_config(result, "free-opencode"), self.config)
 
     def test_local_and_other_policies_preserved(self):
@@ -54,10 +52,10 @@ class Routes(unittest.TestCase):
         self.assertEqual(result["model"], "ollama/qwen3:4b")
         self.assertEqual(result["providers"]["ollama"]["settings"]["baseURL"], "http://127.0.0.1:11434/v1")
         self.assertEqual([r for r in result["policies"] if r["action"] not in workspace.ROUTING_ACTIONS], [r for r in self.config["policies"] if r["action"] not in workspace.ROUTING_ACTIONS])
-        self.assertEqual([r["resource"] for r in result["policies"] if r["action"] == "provider.use" and r["effect"] == "allow"], ["ollama"])
+        self.assertEqual([r["resource"] for r in result["policies"] if r["action"] == "provider.use" and r["effect"] == "allow"], ["*"])
 
     def test_verified_cloud_requires_model_and_ack(self):
-        for kw in ({"model": "groq/x"}, {"acknowledge": True}, {"model": "openai/x", "acknowledge": True}):
+        for kw in ({"model": "groq/x"}, {"acknowledge": True}, {"model": "invalid", "acknowledge": True}):
             with self.assertRaises(ValueError):
                 workspace.profile_config(copy.deepcopy(self.config), "verified-cloud", **kw)
         result = workspace.profile_config(copy.deepcopy(self.config), "verified-cloud", model="openrouter/openrouter/free", acknowledge=True)

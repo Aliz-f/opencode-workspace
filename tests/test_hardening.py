@@ -95,6 +95,9 @@ class WorkspaceHardening(unittest.TestCase):
 
     def test_global_deny_cannot_be_lifted_by_project(self):
         self.write_project({"policies": [workspace.policy("provider.use", "openai", "allow")]})
+        config = workspace.read_json(self.global_file)
+        config["policies"].append(workspace.policy("provider.use", "openai", "deny"))
+        self.global_file.write_text(json.dumps(config))
         before = self.project_file.read_bytes()
         self.assertEqual(self.run_project("set-model", "supervisor", "openai/test", "--acknowledge-billing")[0], 1)
         self.assertEqual(self.project_file.read_bytes(), before)
@@ -130,7 +133,60 @@ class WorkspaceHardening(unittest.TestCase):
         self.assertEqual(self.run_ws("profile", "free-opencode")[0], 0)
         code, stdout, _ = self.run_project("models")
         self.assertEqual(code, 0)
-        self.assertIn("DENIED by global JSON provider policy", stdout)
+        self.assertNotIn("DENIED by JSON provider policy", stdout)
+        self.assertIn("openai/test", stdout)
+        self.assertIn("Global JSON routing: OPEN", stdout)
+
+    def test_migration_only_replaces_routing_rules_and_preserves_bytes_on_noop(self):
+        config = workspace.read_json(self.global_file)
+        config["agents"]["supervisor"]["model"] = "openai/custom"
+        config["providers"] = {"custom": {"settings": {"baseURL": "https://example.invalid"}}}
+        config["mcp"] = {"servers": {"demo": {"type": "local", "command": ["echo"], "disabled": True}}}
+        nonrouting = [r for r in config["policies"] if r["action"] not in workspace.ROUTING_ACTIONS]
+        config["policies"] = nonrouting + [workspace.policy(a, "*", "deny") for a in workspace.ROUTING_ACTIONS]
+        self.global_file.write_text(json.dumps(config))
+        before = self.global_file.read_bytes()
+        self.assertEqual(self.run_ws("open-providers")[0], 1)
+        self.assertEqual(self.run_ws("open-providers", "--acknowledge-billing", "--dry-run")[0], 0)
+        self.assertEqual(self.global_file.read_bytes(), before)
+        self.assertEqual(self.run_ws("open-providers", "--acknowledge-billing")[0], 0)
+        after = workspace.read_json(self.global_file)
+        self.assertTrue(workspace.routing_is_open(after))
+        self.assertEqual(after, {**config, "policies": nonrouting + [workspace.policy(a, "*", "allow") for a in workspace.ROUTING_ACTIONS]})
+        backup, = (self.global_dir / ".workspace-backups").glob("*/opencode.json")
+        self.assertEqual(backup.read_bytes(), before)
+        self.assertEqual(self.run_ws("open-providers", "--acknowledge-billing")[0], 0)
+        self.assertEqual(len(list((self.global_dir / ".workspace-backups").glob("*/opencode.json"))), 1)
+
+    def test_global_open_overrides_project_deny_without_rewriting_it(self):
+        self.write_project({"policies": [workspace.policy("provider.use", "*", "deny")]})
+        for provider in ("google", "anthropic", "openrouter", "custom-provider"):
+            self.assertEqual(self.run_project("set-model", "reviewer", provider + "/example", "--acknowledge-billing")[0], 0)
+        config = workspace.read_json(self.project_file)
+        self.assertEqual(config["policies"], [workspace.policy("provider.use", "*", "deny")])
+        self.assertEqual(self.run_project("set-model", "reviewer", "custom-provider/example")[0], 1)
+        self.assertEqual(self.run_ws("set-model", "reviewer", "google/example", "--acknowledge-billing")[0], 0)
+
+    def test_all_profiles_keep_access_open(self):
+        for profile, args in (
+            ("free-opencode", []),
+            ("local-ollama", []),
+            ("hybrid-plus", ["--free-default", "--acknowledge-billing"]),
+            ("hybrid-plus", ["--supervisor-model", "openai/example", "--acknowledge-billing"]),
+            ("verified-cloud", ["--model", "custom-provider/model", "--acknowledge-billing"]),
+        ):
+            self.assertEqual(self.run_ws("profile", profile, *args)[0], 0)
+            config = workspace.read_json(self.global_file)
+            self.assertTrue(workspace.routing_is_open(config))
+            self.assertEqual(workspace.provider_decision(config, "random-provider"), "allow")
+
+    def test_unmatched_policy_defaults_allow_but_project_denies_still_apply(self):
+        config = workspace.read_json(self.global_file)
+        config["policies"] = [r for r in config["policies"] if r["action"] not in workspace.ROUTING_ACTIONS]
+        self.global_file.write_text(json.dumps(config))
+        self.assertEqual(self.run_project("set-model", "reviewer", "custom-provider/example", "--acknowledge-billing")[0], 0)
+        self.write_project({"policies": [workspace.policy("provider.use", "custom-provider", "deny")]})
+        self.assertEqual(self.run_project("set-model", "reviewer", "custom-provider/example", "--acknowledge-billing")[0], 1)
 
     def test_project_extension_upgrade_keeps_owner_files(self):
         (self.project / "AGENTS.md").write_text("owner instructions")
@@ -184,6 +240,23 @@ class WorkspaceHardening(unittest.TestCase):
         self.assertEqual(self.run_project("preflight", "--allow-no-git")[0], 0)
         self.assertEqual(self.run_ws("--project", str(Path.home()), "preflight", "--allow-no-git")[0], 1)
         self.assertEqual(self.run_ws("--project", "/", "preflight", "--allow-no-git")[0], 1)
+
+    def test_preflight_reports_open_legacy_and_conflicting_global_config(self):
+        before = self.global_file.read_bytes()
+        code, stdout, _ = self.run_project("preflight", "--allow-no-git")
+        self.assertEqual(code, 0)
+        self.assertIn("Global JSON routing: OPEN", stdout)
+        self.assertEqual(self.global_file.read_bytes(), before)
+        config = workspace.read_json(self.global_file)
+        config["policies"].append(workspace.policy("integration.connect", "*", "deny"))
+        self.global_file.write_text(json.dumps(config))
+        code, stdout, _ = self.run_project("preflight", "--allow-no-git")
+        self.assertEqual(code, 0)
+        self.assertIn("custom/legacy policy", stdout)
+        self.global_file.with_suffix(".jsonc").write_text("{}")
+        code, stdout, _ = self.run_project("preflight", "--allow-no-git")
+        self.assertEqual(code, 0)
+        self.assertIn("Global JSON routing not inspected", stdout)
 
     def test_preflight_git_root_and_dirty_state(self):
         subprocess.run(["git", "init", "-q", str(self.project)], check=True)

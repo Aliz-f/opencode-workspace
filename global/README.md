@@ -35,7 +35,7 @@ OpenCode V2 accepts JSON or JSONC. The checked-in and generated config intention
 | `watcher.ignore` | common large generated directories | Add project-specific ignored patterns. Does not deny file access. |
 | `mcp.servers` | empty | Merge server objects into this map; see [MCP](../examples/mcp/README.md). |
 | `permissions` | ask-first, selected discovery allowed | Rules are ordered; agent rules append after common rules. See [security](../docs/security-and-cost.md). |
-| `policies` | signed-out free routing and explicit risk restrictions | Broader policy wins over project policy. Use profiles for provider switches; modify specific other rules only with informed approval. |
+| `policies` | all provider/integration wildcard allows and explicit risk restrictions | Broader policy wins over project policy. Use model helpers for route switches; modify specific other rules only with informed approval. |
 
 Other supported fields such as `providers`, `instructions`, `skills`, `commands`, `references`, `worktree`, `plugins`, `media`, `websearch`, `shell`, and `experimental` are intentionally omitted unless needed. Add the supported field to this config; refer to [official config](https://opencode.ai/docs/config/), [scope guide](../docs/scope-and-customization.md) and schema. Cloud credentials belong in account connections, service environment variables, or private files, not Git. Do not add a top-level `permission` or `agent` when targeting V2.
 
@@ -47,7 +47,7 @@ python3 scripts/workspace.py set-model developer opencode/big-pickle
 python3 scripts/workspace.py set-model all opencode/big-pickle
 ```
 
-`set-model supervisor` updates the root default as well; `set-model default` changes only the root; `set-model all` resets all managed roles/built-ins; other role changes affect that role only. Every helper change backs up the current config. If you want this change in Git rather than the installed copy, use `--source` before the subcommand. Projects can override specific role models with `agents` in their config, but the permitted provider/account policy remains global. Verify what actually runs; existing session selections are separate from configuration.
+`set-model supervisor` updates the root default as well; `set-model default` changes only the root; `set-model all` resets all managed roles/built-ins; other role changes affect that role only. Every helper change backs up the current config. If you want this change in Git rather than the installed copy, use `--source` before the subcommand. Projects can override specific role models with `agents` in their config, and all providers/accounts are eligible under the shipped global routing policy, subject to managed restrictions and authentication. Verify what actually runs; existing session selections are separate from configuration.
 
 ## Global instructions
 

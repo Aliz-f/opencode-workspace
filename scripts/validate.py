@@ -39,6 +39,8 @@ def validate(schema):
             errors.append(f"{label}: {at}: {err.message}")
 
     global_config = workspace.read_json(ROOT / "global/opencode.json")
+    if not workspace.routing_is_open(global_config):
+        errors.append("Global template must allow all three provider/account policy actions")
     for path in [ROOT / "global/opencode.json", ROOT / "project/opencode.json", *sorted((ROOT / "examples/mcp").glob("*.json"))]:
         check(str(path.relative_to(ROOT)), workspace.read_json(path))
     for demo in (ROOT / "examples/mcp").glob("*.json"):
@@ -63,7 +65,7 @@ def validate(schema):
     for role in (*workspace.ROLES, *workspace.BUILTINS):
         model = global_config.get("agents", {}).get(role, {}).get("model")
         if not isinstance(model, str) or not model.startswith("opencode/"):
-            errors.append(f"Default source role {role} must have an explicit signed-out OpenCode model; restore free defaults before committing")
+            errors.append(f"Default source role {role} must have an explicit OpenCode free-default model; restore free defaults before committing")
     for p in (ROOT / "global/commands", ROOT / "project/.opencode/commands"):
         for path in sorted(p.glob("*.md")):
             if path.name == "README.md":
@@ -84,6 +86,8 @@ def validate(schema):
     }.items():
         result = workspace.profile_config(copy.deepcopy(global_config), name, **kwargs)
         check(f"generated profile {name}", result)
+        if not workspace.routing_is_open(result):
+            errors.append(f"Profile {name} must preserve open provider/account routing")
     check("generated hybrid-plus free-default profile", workspace.profile_config(copy.deepcopy(global_config), "hybrid-plus", acknowledge=True, free_default=True))
     # Audit repo-local markdown links, ignoring code examples, HTTP, anchor-only targets.
     for path in ROOT.rglob("*.md"):

@@ -39,7 +39,7 @@ Alternatively pass `--schema /path/to/config.json` with the exact official V2 sc
 
 1. Check current client version, service version, effective config directory and upstream changelog.
 2. Install into clean target or deliberate merge; verify no hidden conflicting parent/global/system/Console settings and validate matching schema.
-3. With default free profile, confirm paid providers/account options are blocked in catalog; only signed-out free models available. Confirm no request occurs just from denied model selection.
+3. With default free profile, confirm provider/account choices are open subject to managed settings and the selected routes remain verified free. Inspect /connect and /models without submitting inference requests to paid models.
 4. Open disposable repo; choose exact current free model and test a harmless read and one tiny edit with permission prompt. Verify actual model and data policy.
 5. Run `/team-plan` or a read-only delegation; inspect child model, report and effective permissions. Test a new child in a project override; check global and project skill/command discovery.
 6. Run `/team-feature` for a deliberately bounded toy feature, including a failed check scenario; ensure real test exits, repair limit behavior and human gate.
@@ -60,4 +60,4 @@ Alternatively pass `--schema /path/to/config.json` with the exact official V2 sc
 
 ## Hardening regression checklist
 
-The offline helper tests now exercise project route source preview, last matching global provider policy, refusal of JSONC/ambiguous targets, project overrides and backups, keep-config/project-file upgrades, preflight, hybrid with free global default, and gate evidence including failure/NOT RUN. These checks do **not** prove actual live dependency ordering, session identity or account billing. Separately run the [upgrade and validation checklist](upgrade-and-validation.md) on your installed OpenCode version; record exact client/server version and a real terminal/session result. Verify the policy and child model in the UI when using hybrid.
+The offline helper tests now exercise project route source preview, last matching provider policy across JSON layers, all-open migration and profile preservation, refusal of JSONC/ambiguous targets, project overrides and backups, keep-config/project-file upgrades, preflight, hybrid with free global default, and gate evidence including failure/NOT RUN. These checks do **not** prove actual live dependency ordering, session identity or account billing. Separately run the [upgrade and validation checklist](upgrade-and-validation.md) on your installed OpenCode version; record exact client/server version and a real terminal/session result. Verify the policy and child model in the UI when using hybrid.

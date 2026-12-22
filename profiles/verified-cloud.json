@@ -1,4 +1,4 @@
 {
-  "description": "Opt-in Google, Groq or OpenRouter provider with an exact manually verified no-charge model and account.",
+  "description": "Opt-in exact manually verified model and account from any provider. All providers remain selectable; verify billing first.",
   "requires_acknowledgement": true
 }

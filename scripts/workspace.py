@@ -16,7 +16,7 @@ GLOBAL = Path(os.environ.get("XDG_CONFIG_HOME", str(Path.home() / ".config"))) /
 SCHEMA = "https://opencode.ai/config.json"
 ROLES = ("supervisor", "architect", "developer", "debugger", "tester", "reviewer", "security", "documenter")
 BUILTINS = ("build", "plan", "general", "explore", "title", "summary", "compaction")
-ROUTING_ACTIONS = {"provider.use", "integration.use", "integration.connect"}
+ROUTING_ACTIONS = ("provider.use", "integration.use", "integration.connect")
 MODEL = re.compile(r"^[^/#\s]+/[^#\s]+(?:#[^#\s]+)?$")
 
 
@@ -40,26 +40,46 @@ def policy(action, resource, effect):
     return {"action": action, "resource": resource, "effect": effect}
 
 
+def open_providers(config):
+    """Replace only provider/account policy actions, retaining all other rule order."""
+    rules = [r for r in config.get("policies", []) if r.get("action") not in ROUTING_ACTIONS]
+    rules.extend(policy(action, "*", "allow") for action in ROUTING_ACTIONS)
+    config["policies"] = rules
+    return config
+
+
+def routing_is_open(config):
+    """True only when each action's final statement is an unconditional allow."""
+    for action in ROUTING_ACTIONS:
+        rules = [r for r in config.get("policies", []) if r.get("action") == action]
+        if not rules or rules[-1] != policy(action, "*", "allow"):
+            return False
+    return True
+
+
+def routing_notice(config):
+    if routing_is_open(config):
+        print("Global JSON routing: OPEN (all providers/accounts; model defaults are not spending limits).")
+    else:
+        print("Global JSON routing: custom/legacy policy; inspect it or run open-providers to enable every provider.")
+    print("System/Console policy, auth, catalog and billing still require verification.")
+
+
 def route(config, worker, supervisor=None, *, mode="free-opencode", cloud_provider=None, free_default=False):
-    """Change model routes and the three routing policy actions; preserve unrelated settings."""
+    """Change managed model routes; keep every provider and integration open."""
     worker = checked_model(worker, variant=False)
     supervisor = checked_model(supervisor or worker, variant=False)
     if mode == "free-opencode":
         checked_model(worker, "opencode"); checked_model(supervisor, "opencode")
-        providers, integrations, connect = ["opencode"], ["opencode"], []
     elif mode == "local-ollama":
         checked_model(worker, "ollama"); checked_model(supervisor, "ollama")
-        providers, integrations, connect = ["ollama"], ["ollama"], []
         # Enforce the local endpoint for new requests. This does not prevent Ollama cloud tags.
         config.setdefault("providers", {}).setdefault("ollama", {}).setdefault("settings", {})["baseURL"] = "http://127.0.0.1:11434/v1"
     elif mode == "hybrid-plus":
         checked_model(worker, "opencode"); checked_model(supervisor, "opencode" if free_default else "openai")
-        providers, integrations, connect = ["opencode", "openai"], ["opencode", "openai#*"], ["openai"]
     elif mode == "verified-cloud":
-        if cloud_provider not in {"google", "groq", "openrouter"}:
-            raise ValueError("verified-cloud accepts google, groq or openrouter only")
+        cloud_provider = cloud_provider or worker.split("/", 1)[0]
         checked_model(worker, cloud_provider); checked_model(supervisor, cloud_provider)
-        providers, integrations, connect = [cloud_provider], [cloud_provider, cloud_provider + "#*"], [cloud_provider]
     else:
         raise ValueError(f"Unknown profile: {mode}")
     config["model"] = supervisor
@@ -68,13 +88,7 @@ def route(config, worker, supervisor=None, *, mode="free-opencode", cloud_provid
     # Explicit model assignments prevent a worker inheriting the supervisor's paid/session model.
     for role in (*ROLES, *BUILTINS):
         agents.setdefault(role, {})["model"] = supervisor if role == "supervisor" else worker
-    # Preserve non-routing rules, including all tool safety rules.
-    rules = [r for r in config.get("policies", []) if r.get("action") not in ROUTING_ACTIONS]
-    for action, allowed in (("provider.use", providers), ("integration.use", integrations), ("integration.connect", connect)):
-        rules.append(policy(action, "*", "deny"))
-        rules.extend(policy(action, identifier, "allow") for identifier in allowed)
-    config["policies"] = rules
-    return config
+    return open_providers(config)
 
 
 def profile_config(config, name, model=None, supervisor=None, acknowledge=False, free_default=False):
@@ -195,6 +209,7 @@ def show_models(config):
     print("Default:", config.get("model"))
     for role in (*ROLES, *BUILTINS):
         print(f"{role:14} {config.get('agents', {}).get(role, {}).get('model', '(inherits)')}")
+    routing_notice(config)
     print("Routing policies:")
     for rule in config.get("policies", []):
         if rule.get("action") in ROUTING_ACTIONS:
@@ -218,11 +233,11 @@ def change_model(config, role, model, acknowledge=False, provider_config=None):
     model = checked_model(model, variant=role not in {"all", "supervisor", "default"})
     provider = model.split("/", 1)[0]
     policy_config = provider_config if provider_config is not None else config
-    explicit_allow = any(r.get("action") == "provider.use" and r.get("resource") == provider and r.get("effect") == "allow" for r in policy_config.get("policies", []))
-    if not explicit_allow or provider_decision(policy_config, provider) != "allow":
-        raise ValueError(f"Provider {provider} is not explicitly enabled by this workspace. Apply the right profile first.")
+    if provider_decision(policy_config, provider) == "deny":
+        raise ValueError(f"Provider {provider} is denied by JSON policy. Inspect policy or deliberately run open-providers.")
     if provider not in {"opencode", "ollama"} and not acknowledge:
         raise ValueError("Verify pricing/entitlement, then pass --acknowledge-billing.")
+    print("Verify the actual account and model price before running; selecting a model does not cap billing.")
     if role == "all":
         config["model"] = model
         for name in (*ROLES, *BUILTINS):
@@ -302,9 +317,16 @@ def model_label(value):
     return value
 
 
+def project_policy_preview(layers):
+    # Broader scopes win. Within each scope the final matching rule wins.
+    return {"policies": [r for _, config in reversed(layers) for r in config.get("policies", [])]}
+
+
 def print_project_routes(layers):
     print("JSON route preview (not effective runtime/session metadata).")
     global_path = layers[0][0]
+    routing_notice(layers[0][1])
+    policy_preview = project_policy_preview(layers)
     routes = {}
     agents = dict.fromkeys((*ROLES, *BUILTINS))
     for path, config in layers:
@@ -322,8 +344,8 @@ def print_project_routes(layers):
         source = "Global" if path == global_path else "Project"
         label = model_label(model)
         provider = label.split("/", 1)[0] if isinstance(label, str) else ""
-        decision = provider_decision(layers[0][1], provider)
-        warning = " [DENIED by global JSON provider policy]" if decision == "deny" else ""
+        decision = provider_decision(policy_preview, provider)
+        warning = " [DENIED by JSON provider policy]" if decision == "deny" else ""
         print(f"{role:20} {label}  [{source}: {path}]{warning}")
     print("Not inspected: Markdown agent models, system/Console settings, auth, live catalog, provider fallback or existing sessions.")
     print("Verify /models and actual child session metadata before sending work.")
@@ -341,7 +363,7 @@ def project_routes(args):
     config = dict(layers).get(target, {"$schema": SCHEMA})
     validate_role(args.role, *(c for _, c in layers))
     if args.command == "set-model":
-        change_model(config, args.role, args.model, args.acknowledge_billing, provider_config=layers[0][1])
+        change_model(config, args.role, args.model, args.acknowledge_billing, provider_config=project_policy_preview(layers))
         print(f"Project override: {args.role} -> {args.model}")
     else:
         if args.role == "all":
@@ -374,7 +396,7 @@ def git_read(root, *argv):
     )
 
 
-def project_preflight(directory, allow_no_git=False):
+def project_preflight(directory, allow_no_git=False, config_dir=None):
     """A read-only owner-side scope/baseline check, not an OpenCode sandbox."""
     root = project_root(directory)
     print(f"Project: {root}")
@@ -411,6 +433,13 @@ def project_preflight(directory, allow_no_git=False):
         found = [name for name in ("opencode.json", "opencode.jsonc") if (scope / name).exists()]
         if found:
             print(f"Config at {scope}: {', '.join(found)}")
+    global_path = (config_dir or GLOBAL).expanduser().absolute() / "opencode.json"
+    try:
+        assert_safe_destination(global_path.parent, global_path)
+        sibling_check(global_path)
+        routing_notice(read_json(global_path))
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        print("WARNING: Global JSON routing not inspected; verify the installed config and actual session.")
     print("READY FOR PLANNING: scope checked. Review local changes, project instructions, model routes and actual verification commands before implementation.")
     return 0
 
@@ -431,6 +460,9 @@ def main(argv=None):
         sub.add_argument("--replace", action="store_true", help="Back up and replace differing files")
         sub.add_argument("--dry-run", action="store_true")
     commands.add_parser("models", help="Display configured routes (not live provider catalog)")
+    opening = commands.add_parser("open-providers", help="Open all global provider/account policies without changing any models or other settings")
+    opening.add_argument("--acknowledge-billing", action="store_true", help="Confirm paid accounts/models may be selectable")
+    opening.add_argument("--dry-run", action="store_true")
     model = commands.add_parser("set-model", help="Change one role or all routes in strict JSON")
     model.add_argument("role", help="all, default, managed role, or explicitly configured custom JSON agent ID")
     model.add_argument("model")
@@ -445,17 +477,17 @@ def main(argv=None):
     prof.add_argument("name", choices=("free-opencode", "local-ollama", "hybrid-plus", "verified-cloud"))
     prof.add_argument("--model", help="Worker model ID; mandatory for verified-cloud")
     prof.add_argument("--supervisor-model", help="Required for hybrid-plus unless --free-default is used")
-    prof.add_argument("--free-default", action="store_true", help="Hybrid only: enable OpenAI account route but keep all managed global agents free")
+    prof.add_argument("--free-default", action="store_true", help="Hybrid only: keep all managed global agents free; all providers remain open")
     prof.add_argument("--acknowledge-billing", action="store_true")
     prof.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(argv)
     try:
         if args.project and args.command not in {"models", "set-model", "unset-model", "preflight"}:
-            raise ValueError("--project supports models, set-model, unset-model and preflight; profiles are global only.")
+            raise ValueError("--project supports models, set-model, unset-model and preflight; profiles and open-providers are global only.")
         if args.command in {"unset-model", "preflight"} and not args.project:
             raise ValueError(f"{args.command} requires --project /path/to/project before the subcommand.")
         if args.command == "preflight":
-            return project_preflight(args.project, args.allow_no_git)
+            return project_preflight(args.project, args.allow_no_git, args.config_dir)
         if args.project:
             return project_routes(args)
         if args.command == "install-global":
@@ -473,6 +505,13 @@ def main(argv=None):
             config = read_json(path)
             if args.command == "models":
                 show_models(config)
+            elif args.command == "open-providers":
+                if not args.acknowledge_billing:
+                    raise ValueError("Opening all accounts may permit paid usage. Pass --acknowledge-billing after verifying billing.")
+                print("Replace only provider.use, integration.use and integration.connect with wildcard allow rules.")
+                open_providers(config)
+                routing_notice(config)
+                save_config(path, config, args.dry_run)
             elif args.command == "set-model":
                 validate_role(args.role, config)
                 change_model(config, args.role, args.model, args.acknowledge_billing)
@@ -481,6 +520,7 @@ def main(argv=None):
                 save_config(path, config, args.dry_run)
             elif args.command == "profile":
                 profile_config(config, args.name, args.model, args.supervisor_model, args.acknowledge_billing, args.free_default)
+                routing_notice(config)
                 if args.dry_run:
                     print(f"Proposed profile: {args.name}")
                     show_models(config)
