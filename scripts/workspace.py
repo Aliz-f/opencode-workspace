@@ -5,6 +5,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 from datetime import datetime, timezone
@@ -39,7 +40,7 @@ def policy(action, resource, effect):
     return {"action": action, "resource": resource, "effect": effect}
 
 
-def route(config, worker, supervisor=None, *, mode="free-opencode", cloud_provider=None):
+def route(config, worker, supervisor=None, *, mode="free-opencode", cloud_provider=None, free_default=False):
     """Change model routes and the three routing policy actions; preserve unrelated settings."""
     worker = checked_model(worker, variant=False)
     supervisor = checked_model(supervisor or worker, variant=False)
@@ -52,7 +53,7 @@ def route(config, worker, supervisor=None, *, mode="free-opencode", cloud_provid
         # Enforce the local endpoint for new requests. This does not prevent Ollama cloud tags.
         config.setdefault("providers", {}).setdefault("ollama", {}).setdefault("settings", {})["baseURL"] = "http://127.0.0.1:11434/v1"
     elif mode == "hybrid-plus":
-        checked_model(worker, "opencode"); checked_model(supervisor, "openai")
+        checked_model(worker, "opencode"); checked_model(supervisor, "opencode" if free_default else "openai")
         providers, integrations, connect = ["opencode", "openai"], ["opencode", "openai#*"], ["openai"]
     elif mode == "verified-cloud":
         if cloud_provider not in {"google", "groq", "openrouter"}:
@@ -76,15 +77,17 @@ def route(config, worker, supervisor=None, *, mode="free-opencode", cloud_provid
     return config
 
 
-def profile_config(config, name, model=None, supervisor=None, acknowledge=False):
+def profile_config(config, name, model=None, supervisor=None, acknowledge=False, free_default=False):
     p = read_json(ROOT / "profiles" / (name + ".json"))
     if p.get("requires_acknowledgement") and not acknowledge:
         raise ValueError("This profile can consume a subscription or incur charges. Verify account/billing and pass --acknowledge-billing.")
     worker = model or p.get("worker_model")
-    boss = supervisor or (None if p.get("requires_supervisor_model") else worker)
+    if free_default and (name != "hybrid-plus" or supervisor is not None):
+        raise ValueError("--free-default is for hybrid-plus only, without --supervisor-model; choose a project supervisor later.")
+    boss = worker if free_default else supervisor or (None if p.get("requires_supervisor_model") else worker)
     if not worker or not boss:
         raise ValueError("Provide --model and/or --supervisor-model with IDs from /models as required by the profile.")
-    return route(config, worker, boss, mode=name, cloud_provider=worker.split("/", 1)[0])
+    return route(config, worker, boss, mode=name, cloud_provider=worker.split("/", 1)[0], free_default=free_default)
 
 
 def atomic_text(path, text):
@@ -117,9 +120,17 @@ def sibling_check(path):
             raise ValueError(f"Conflicting config {other}; merge manually rather than loading two configs.")
 
 
-def install_files(source, dest, replace=False, dry_run=False):
+def install_files(source, dest, replace=False, dry_run=False, keep_config=False, keep_project_files=False):
     """Copy only deployable templates; preflight all conflicts before modifying any file."""
     files = sorted(p for p in source.rglob("*") if p.is_file() and p.name != "README.md" and not {"examples", ".workspace-backups", "__pycache__"}.intersection(p.relative_to(source).parts))
+    if keep_config:
+        if not any((dest / name).is_file() for name in ("opencode.json", "opencode.jsonc")):
+            raise ValueError("--keep-config requires an existing installed config; install normally first.")
+        files = [file for file in files if file.relative_to(source) != Path("opencode.json")]
+        print("Keeping installed global configuration; opencode.json will not be installed or replaced.")
+    if keep_project_files:
+        files = [file for file in files if file.relative_to(source) not in {Path("opencode.json"), Path("AGENTS.md")}]
+        print("Keeping project AGENTS.md and main config; only project extension templates are considered.")
     plan, conflicts = [], []
     for file in files:
         target = dest / file.relative_to(source)
@@ -160,12 +171,19 @@ def active_file(args):
     return (args.config_dir or GLOBAL) / "opencode.json"
 
 
-def save_config(path, config):
+def save_config(path, config, dry_run=False, backup_dir=None):
     assert_safe_destination(path.parent, path)
     sibling_check(path)
-    backup = path.parent / ".workspace-backups" / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ") / path.name
+    if dry_run:
+        print(f"Dry run: would update {path}; nothing written.")
+        return
+    if path.exists() and read_json(path) == config:
+        print(f"Unchanged: {path}")
+        return
+    backup_dir = backup_dir or path.parent / ".workspace-backups"
+    backup = backup_dir / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ") / path.name
     if path.exists():
-        assert_safe_destination(path.parent, backup)
+        assert_safe_destination(backup_dir, backup)
         backup.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(path, backup)
         print(f"Backup: {backup}")
@@ -183,12 +201,25 @@ def show_models(config):
             print(" ", rule["action"], rule["effect"], rule["resource"])
 
 
-def change_model(config, role, model, acknowledge=False):
+def provider_decision(config, provider):
+    """Last matching provider rule in a single JSON file (V2 whole-value wildcards)."""
+    decision = None
+    for rule in config.get("policies", []):
+        if rule.get("action") != "provider.use":
+            continue
+        pattern = re.escape(rule["resource"]).replace(r"\*", ".*").replace(r"\?", ".")
+        if re.fullmatch(pattern, provider):
+            decision = rule["effect"]
+    return decision
+
+
+def change_model(config, role, model, acknowledge=False, provider_config=None):
     # Model helper is intentionally not an automatic provider allow-list editor.
     model = checked_model(model, variant=role not in {"all", "supervisor", "default"})
     provider = model.split("/", 1)[0]
-    explicit_allow = any(r.get("action") == "provider.use" and r.get("resource") == provider and r.get("effect") == "allow" for r in config.get("policies", []))
-    if not explicit_allow:
+    policy_config = provider_config if provider_config is not None else config
+    explicit_allow = any(r.get("action") == "provider.use" and r.get("resource") == provider and r.get("effect") == "allow" for r in policy_config.get("policies", []))
+    if not explicit_allow or provider_decision(policy_config, provider) != "allow":
         raise ValueError(f"Provider {provider} is not explicitly enabled by this workspace. Apply the right profile first.")
     if provider not in {"opencode", "ollama"} and not acknowledge:
         raise ValueError("Verify pricing/entitlement, then pass --acknowledge-billing.")
@@ -205,39 +236,236 @@ def change_model(config, role, model, acknowledge=False):
     return config
 
 
+def validate_role(role, *configs):
+    if role in ("all", "default", *ROLES, *BUILTINS):
+        return
+    if not any(role in config.get("agents", {}) for config in configs):
+        raise ValueError(f"Unknown role {role!r}; use a managed role or declare the custom agent in JSON first.")
+
+
+def project_root(directory):
+    root = directory.expanduser().absolute()
+    assert_safe_destination(root, root)
+    if not root.is_dir():
+        raise ValueError(f"Project directory does not exist: {root}")
+    root = root.resolve()
+    if root == Path(root.anchor) or root == Path.home().resolve():
+        raise ValueError("Refusing filesystem root or Home as a project; choose the specific repository.")
+    return root
+
+
+def json_at(directory):
+    """Only strict JSON is edited/read. Refuse mixed JSON/JSONC instead of guessing."""
+    path = directory / "opencode.json"
+    sibling_check(path)
+    if path.exists() or path.is_symlink():
+        assert_safe_destination(directory, path)
+        return path
+    return None
+
+
+def project_layers(root, global_path):
+    """JSON-only discovery in documented V2 ordinary configuration order."""
+    assert_safe_destination(global_path.parent, global_path)
+    sibling_check(global_path)
+    global_config = read_json(global_path)
+    locations = [*reversed(root.parents), root]
+    paths = [p for d in locations if (p := json_at(d))]
+    paths += [p for d in locations if (p := json_at(d / ".opencode"))]
+    if global_path in paths:
+        raise ValueError("Project paths include the selected global file; choose a different project.")
+    return [(global_path, global_config), *((p, read_json(p)) for p in paths)]
+
+
+def project_target(root, layers):
+    direct = root / "opencode.json"
+    nested = root / ".opencode/opencode.json"
+    paths = {path for path, _ in layers[1:]}
+    if direct in paths and nested in paths:
+        raise ValueError("Both project config locations exist; merge manually before editing.")
+    if nested in paths:
+        return nested
+    if direct in paths:
+        if any(path.parent.name == ".opencode" for path in paths):
+            raise ValueError("An ancestor .opencode config may override this direct config; merge manually.")
+        return direct
+    # Prefer a direct file unless an ancestor .opencode file has higher precedence.
+    return nested if any(path.parent.name == ".opencode" for path in paths) else direct
+
+
+def model_label(value):
+    if isinstance(value, dict):
+        provider = value.get("providerID")
+        model = value.get("model")
+        variant = value.get("variant")
+        return f"{provider}/{model}" + (f"#{variant}" if variant else "")
+    return value
+
+
+def print_project_routes(layers):
+    print("JSON route preview (not effective runtime/session metadata).")
+    global_path = layers[0][0]
+    routes = {}
+    agents = dict.fromkeys((*ROLES, *BUILTINS))
+    for path, config in layers:
+        if "model" in config:
+            routes["default"] = (config["model"], path)
+        for role, definition in config.get("agents", {}).items():
+            agents[role] = None
+            if "model" in definition:
+                routes[role] = (definition["model"], path)
+    for role in ("default", *agents):
+        if role not in routes:
+            print(f"{role:20} (not explicit in JSON; inspect inheritance/Markdown)")
+            continue
+        model, path = routes[role]
+        source = "Global" if path == global_path else "Project"
+        label = model_label(model)
+        provider = label.split("/", 1)[0] if isinstance(label, str) else ""
+        decision = provider_decision(layers[0][1], provider)
+        warning = " [DENIED by global JSON provider policy]" if decision == "deny" else ""
+        print(f"{role:20} {label}  [{source}: {path}]{warning}")
+    print("Not inspected: Markdown agent models, system/Console settings, auth, live catalog, provider fallback or existing sessions.")
+    print("Verify /models and actual child session metadata before sending work.")
+
+
+def project_routes(args):
+    root = project_root(args.project)
+    global_path = (args.config_dir or GLOBAL).expanduser().absolute() / "opencode.json"
+    layers = project_layers(root, global_path)
+    if args.command == "models":
+        print_project_routes(layers)
+        return 0
+    target = project_target(root, layers)
+    assert_safe_destination(root, target)
+    config = dict(layers).get(target, {"$schema": SCHEMA})
+    validate_role(args.role, *(c for _, c in layers))
+    if args.command == "set-model":
+        change_model(config, args.role, args.model, args.acknowledge_billing, provider_config=layers[0][1])
+        print(f"Project override: {args.role} -> {args.model}")
+    else:
+        if args.role == "all":
+            raise ValueError("Unset one override at a time; all is not supported.")
+        if target not in dict(layers):
+            print("No project config exists; nothing to unset.")
+            return 0
+        if args.role in {"default", "supervisor"}:
+            config.pop("model", None)
+        if args.role != "default":
+            agents = config.get("agents", {})
+            if args.role in agents:
+                agents[args.role].pop("model", None)
+                if not agents[args.role]:
+                    del agents[args.role]
+        print(f"Removed local {args.role} model override if present; verify the inherited route.")
+    # Keep potentially sensitive config backups outside the project working tree.
+    backup_dir = global_path.parent / ".workspace-backups/project-routes"
+    if backup_dir.is_relative_to(root):
+        raise ValueError("Selected global config is inside the project; choose an external --config-dir for safe backups.")
+    save_config(target, config, args.dry_run, backup_dir=backup_dir)
+    return 0
+
+
+def git_read(root, *argv):
+    return subprocess.run(
+        ["git", "--no-optional-locks", "-c", "core.fsmonitor=false", "-C", str(root), *argv],
+        capture_output=True, text=True, timeout=15, check=False,
+        env={**os.environ, "LC_ALL": "C"},
+    )
+
+
+def project_preflight(directory, allow_no_git=False):
+    """A read-only owner-side scope/baseline check, not an OpenCode sandbox."""
+    root = project_root(directory)
+    print(f"Project: {root}")
+    try:
+        result = git_read(root, "rev-parse", "--show-toplevel")
+        if result.returncode:
+            if "not a git repository" not in result.stderr or not allow_no_git:
+                print("BLOCKED: No verified Git worktree. Initialize/clone Git or explicitly use --allow-no-git for a disposable project.")
+                return 1
+            print("WARNING: Non-Git project explicitly accepted; no commit/diff baseline.")
+        else:
+            git_root = Path(result.stdout.strip()).resolve()
+            if git_root != root:
+                print(f"BLOCKED: Git root is {git_root}; run preflight at the repository root.")
+                return 1
+            head = git_read(root, "rev-parse", "--verify", "HEAD")
+            status = git_read(root, "status", "--porcelain", "--untracked-files=normal")
+            if status.returncode:
+                print("BLOCKED: Could not establish Git working tree status.")
+                return 1
+            print("Git HEAD:", head.stdout.strip() if head.returncode == 0 else "(no commit yet; establish a baseline before implementation)")
+            print("Working tree:", "DIRTY — preserve existing changes; confirm task boundary" if status.stdout else "clean")
+    except (OSError, subprocess.TimeoutExpired):
+        print("BLOCKED: Git inspection unavailable or timed out.")
+        return 1
+    instructions = root / "AGENTS.md"
+    if not instructions.is_file():
+        print("WARNING: No project AGENTS.md; document project rules and approved checks before substantive work.")
+    else:
+        assert_safe_destination(root, instructions)
+        todo = len(re.findall(r":\s*TODO\b", instructions.read_text(encoding="utf-8")))
+        print(f"AGENTS.md: present; {todo} TODO field(s) detected. Confirm actual commands and acceptance criteria.")
+    for scope in (root, root / ".opencode"):
+        found = [name for name in ("opencode.json", "opencode.jsonc") if (scope / name).exists()]
+        if found:
+            print(f"Config at {scope}: {', '.join(found)}")
+    print("READY FOR PLANNING: scope checked. Review local changes, project instructions, model routes and actual verification commands before implementation.")
+    return 0
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config-dir", type=Path, help="Override installed global directory (normally ~/.config/opencode)")
-    parser.add_argument("--source", action="store_true", help="Edit the checked-out global/opencode.json instead of installed config")
+    scope = parser.add_mutually_exclusive_group()
+    scope.add_argument("--source", action="store_true", help="Edit the checked-out global/opencode.json instead of installed config")
+    scope.add_argument("--project", type=Path, help="Use an explicit project directory for routes or preflight")
     commands = parser.add_subparsers(dest="command", required=True)
     g = commands.add_parser("install-global", help="Copy safe global templates")
+    g.add_argument("--keep-config", action="store_true", help="Upgrade prompts/skills/commands without touching the installed main config")
     p = commands.add_parser("init-project", help="Copy the technology-neutral project scaffold")
     p.add_argument("directory", type=Path)
+    p.add_argument("--keep-project-files", action="store_true", help="Refresh project extensions only; preserve AGENTS.md and main config")
     for sub in (g, p):
         sub.add_argument("--replace", action="store_true", help="Back up and replace differing files")
         sub.add_argument("--dry-run", action="store_true")
     commands.add_parser("models", help="Display configured routes (not live provider catalog)")
     model = commands.add_parser("set-model", help="Change one role or all routes in strict JSON")
-    model.add_argument("role", choices=("all", "default", *ROLES, *BUILTINS))
+    model.add_argument("role", help="all, default, managed role, or explicitly configured custom JSON agent ID")
     model.add_argument("model")
     model.add_argument("--acknowledge-billing", action="store_true")
+    model.add_argument("--dry-run", action="store_true")
+    unset = commands.add_parser("unset-model", help="Remove an explicit project model override (inherit; project only)")
+    unset.add_argument("role", help="default or explicit JSON agent ID; supervisor also removes root default")
+    unset.add_argument("--dry-run", action="store_true")
+    pre = commands.add_parser("preflight", help="Read-only project boundary and Git baseline check (project only)")
+    pre.add_argument("--allow-no-git", action="store_true", help="Explicitly accept a non-Git project; no automatic git init")
     prof = commands.add_parser("profile", help="Apply a documented routing profile")
     prof.add_argument("name", choices=("free-opencode", "local-ollama", "hybrid-plus", "verified-cloud"))
     prof.add_argument("--model", help="Worker model ID; mandatory for verified-cloud")
-    prof.add_argument("--supervisor-model", help="Required for hybrid-plus")
+    prof.add_argument("--supervisor-model", help="Required for hybrid-plus unless --free-default is used")
+    prof.add_argument("--free-default", action="store_true", help="Hybrid only: enable OpenAI account route but keep all managed global agents free")
     prof.add_argument("--acknowledge-billing", action="store_true")
+    prof.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(argv)
     try:
+        if args.project and args.command not in {"models", "set-model", "unset-model", "preflight"}:
+            raise ValueError("--project supports models, set-model, unset-model and preflight; profiles are global only.")
+        if args.command in {"unset-model", "preflight"} and not args.project:
+            raise ValueError(f"{args.command} requires --project /path/to/project before the subcommand.")
+        if args.command == "preflight":
+            return project_preflight(args.project, args.allow_no_git)
+        if args.project:
+            return project_routes(args)
         if args.command == "install-global":
-            install_files(ROOT / "global", (args.config_dir or GLOBAL).expanduser().absolute(), args.replace, args.dry_run)
+            install_files(ROOT / "global", (args.config_dir or GLOBAL).expanduser().absolute(), args.replace, args.dry_run, args.keep_config)
         elif args.command == "init-project":
-            dest = args.directory.expanduser().absolute()
-            if not dest.is_dir():
-                raise ValueError("Create or clone the target project directory first.")
+            dest = project_root(args.directory)
             # Never silently introduce a root config that competes with an existing .opencode config.
-            if any((dest / ".opencode" / f).exists() for f in ("opencode.json", "opencode.jsonc")):
+            if not args.keep_project_files and any((dest / ".opencode" / f).exists() for f in ("opencode.json", "opencode.jsonc")):
                 raise ValueError("Existing .opencode config; merge the template manually.")
-            install_files(ROOT / "project", dest, args.replace, args.dry_run)
+            install_files(ROOT / "project", dest, args.replace, args.dry_run, keep_project_files=args.keep_project_files)
         else:
             path = active_file(args).expanduser().absolute()
             assert_safe_destination(path.parent, path)
@@ -246,10 +474,18 @@ def main(argv=None):
             if args.command == "models":
                 show_models(config)
             elif args.command == "set-model":
-                save_config(path, change_model(config, args.role, args.model, args.acknowledge_billing))
+                validate_role(args.role, config)
+                change_model(config, args.role, args.model, args.acknowledge_billing)
+                if args.dry_run:
+                    print(f"Global model change: {args.role} -> {args.model}")
+                save_config(path, config, args.dry_run)
             elif args.command == "profile":
-                save_config(path, profile_config(config, args.name, args.model, args.supervisor_model, args.acknowledge_billing))
-    except (OSError, ValueError, KeyError) as error:
+                profile_config(config, args.name, args.model, args.supervisor_model, args.acknowledge_billing, args.free_default)
+                if args.dry_run:
+                    print(f"Proposed profile: {args.name}")
+                    show_models(config)
+                save_config(path, config, args.dry_run)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
         print(f"ERROR: {error}", file=sys.stderr)
         return 1
     return 0

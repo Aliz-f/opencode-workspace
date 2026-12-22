@@ -84,6 +84,7 @@ def validate(schema):
     }.items():
         result = workspace.profile_config(copy.deepcopy(global_config), name, **kwargs)
         check(f"generated profile {name}", result)
+    check("generated hybrid-plus free-default profile", workspace.profile_config(copy.deepcopy(global_config), "hybrid-plus", acknowledge=True, free_default=True))
     # Audit repo-local markdown links, ignoring code examples, HTTP, anchor-only targets.
     for path in ROOT.rglob("*.md"):
         if ".workspace-backups" in path.parts or ".git" in path.parts or ".venv" in path.parts:

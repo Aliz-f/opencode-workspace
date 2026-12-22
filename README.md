@@ -35,6 +35,20 @@ flowchart TD
 
 Arrows between workers represent **supervisor-coordinated handoffs**. Workers are not permitted to spawn each other. Background child sessions are native V2 behavior, but the workflow ordering, task packets and repair budgets are prompt instructions, not a transactional workflow engine. Keep writing tasks sequential until you have deliberately isolated worktrees. The human owns merge and release.
 
+## Already installed?
+
+Follow the [upgrade and validation guide](docs/upgrade-and-validation.md). Upgrade reusable prompts without replacing your existing main config:
+
+```bash
+git pull --ff-only
+python3 -m unittest discover -s tests -v
+python3 scripts/workspace.py install-global --keep-config --replace --dry-run
+# After inspecting the preview and manually merging any customized template files:
+python3 scripts/workspace.py install-global --keep-config --replace
+```
+
+For existing projects, use `--keep-project-files` to refresh only extension templates. New commands include project-scoped JSON model inspection/switches, `preflight`, and independent JSON Quality Gate evidence. Hybrid can now keep all managed global model assignments free while allowing an explicit project supervisor override. These are convenience and verification mechanisms, not enforcement of a model-directed scheduling or pricing guarantee.
+
 ## Quick start (Linux / Manjaro)
 
 ### 1. Install and confirm V2
@@ -91,7 +105,7 @@ Inside OpenCode, try `/project-check`, `/team-plan Add a bounded feature`, then 
 
 ### 5. Switch model routes in seconds
 
-Run the following from the workspace checkout (the helper edits **installed** global JSON by default):
+Run the following from the workspace checkout (the helper edits **installed** global JSON by default; use `--project PATH` before `models` or `set-model` for project JSON):
 
 ```bash
 python3 scripts/workspace.py models

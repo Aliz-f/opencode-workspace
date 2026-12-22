@@ -74,3 +74,5 @@ python3 scripts/workspace.py install-global --dry-run
 Install refuses differing files. For an intentional replacement, `install-global --replace` backs up every affected file under `.workspace-backups/<UTC timestamp>/`. A model/profile switch also writes a dated backup. Backups may contain sensitive local settings: keep private. To restore, stop active sessions and copy the individual desired backup over the current file, after saving current changes. Remove new installed files individually if unwanted; the helper does not purge unrelated user files. Use `opencode service restart` only after active work is stopped. Start a new session and check `/models` and policies.
 
 Source: [OpenCode config](https://opencode.ai/docs/config/), [model selection](https://opencode.ai/docs/models/), [instructions](https://opencode.ai/docs/instructions/).
+
+Already installed? Use `install-global --keep-config --replace --dry-run` before updating reusable prompts. See [upgrade guide](../docs/upgrade-and-validation.md) for preserving the installed main config and reviewing any locally customized template files.

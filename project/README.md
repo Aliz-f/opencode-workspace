@@ -144,3 +144,7 @@ Commit project instructions, agent/skill/command definitions, and safe configura
 5. Run a small change from a clean branch, inspect actual diff and test exits, then explicitly approve or reject.
 
 The project scaffold stays stack-neutral. See [complete practical workflow](../docs/project-walkthrough.md) and [scope rules](../docs/scope-and-customization.md).
+
+## Existing projects: upgrade and model overrides
+
+Use the [upgrade guide](../docs/upgrade-and-validation.md) rather than reinitializing over your customized project. From the workspace checkout run `python3 scripts/workspace.py --project /path/to/project preflight` and `python3 scripts/workspace.py --project /path/to/project models`. The latter reports JSON sources, not actual session identity; prior session selections or Markdown/managed config may differ. To explicitly switch a project role use `--project /path/to/project set-model ROLE PROVIDER/MODEL --dry-run` then omit dry-run. To inherit again use `unset-model ROLE`. Custom role must be defined and supervisor permission granted separately. Project route changes never edit the global policy. Review [script details](../scripts/README.md) and [scope](../docs/scope-and-customization.md).

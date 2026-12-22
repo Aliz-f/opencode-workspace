@@ -142,3 +142,41 @@ When a request hits HTTP 429 or model is unavailable:
 - Escalation to Plus is a separate human decision. Record before/after provider model and real usage.
 
 No background automatic provider fallback is implemented. OpenCode itself may fall back from an unavailable root default to another supported model; provider and account policy narrow that catalog but are not a per-model price firewall. For stronger guarantees use a model-allowlisting gateway with provider-side caps or a fully local network-isolated environment after verifying contract and billing behavior. The repo deliberately does not implement a gateway.
+
+## Hybrid with a free global default (recommended)
+
+The original hybrid procedure sets the **global** primary model and all managed routes. If you want OpenAI only in a selected repository, use the new opt-in variant. First record your current global model assignments (the profile resets managed routes to one free worker model) and finish active sessions. Confirm that there are no separately billed API credentials configured for the OpenCode service. Run from the workspace checkout:
+
+```bash
+python3 scripts/workspace.py profile hybrid-plus --free-default --acknowledge-billing --dry-run
+python3 scripts/workspace.py profile hybrid-plus --free-default --acknowledge-billing
+python3 scripts/workspace.py models
+```
+
+This keeps the root, supervisor and other managed global roles/built-ins set to the free worker (default Big Pickle); it enables the same OpenAI provider and account policy as hybrid-plus. There is no need to guess an unavailable OpenAI model ID before login. Do not combine `--free-default` with `--supervisor-model`. You may specify a verified free `--model opencode/...` instead. Your project JSON overrides remain unchanged.
+
+Restart the service when idle and open the intended project. Use `/connect` → OpenAI → **Sign in with ChatGPT**, not an API key; confirm the account, then use `/models` or `opencode models` to find the exact supported ID. Do not send project code before verifying authorization, account and billing. Back in the workspace checkout:
+
+```bash
+PROJECT="$HOME/aliz_projects/opencode-test"  # replace with your actual project
+MODEL="openai/REPLACE-WITH-VERIFIED-CATALOG-ID"
+python3 scripts/workspace.py --project "$PROJECT" set-model supervisor "$MODEL" --acknowledge-billing --dry-run
+python3 scripts/workspace.py --project "$PROJECT" set-model supervisor "$MODEL" --acknowledge-billing
+python3 scripts/workspace.py --project "$PROJECT" models
+```
+
+The placeholder must be replaced with a real model from your account, not literally used. The supervisor override sets both project root and agent model; no worker override is changed by this command. Start a fresh session in that project, verify the selected primary model via `/models`, then delegate a harmless read-only task and verify actual child model metadata. Ensure all custom subagents and commands use explicit verified free models; absent a worker model it can inherit a paid parent. Also inspect built-ins, inherited project config and any command-specific model. Source model settings and agent self-report alone do not prove actual billing.
+
+**Important:** this is a free global *default*, not globally free-only enforcement. While hybrid policy is enabled, other projects and sessions may use OpenAI, and the account wildcard cannot guarantee subscription-only billing. A connected OpenAI integration may consume your ChatGPT allowance; API billing can be separate. Do not paste API keys or connect paid accounts. If uncertain, stop rather than test. Never claim hard per-role billing isolation.
+
+Return to strictly free-only normal routing after finishing the session:
+
+```bash
+# Explicitly restore a verified free project supervisor (sets root too),
+# or unset the project supervisor/root override if you want global inheritance.
+python3 scripts/workspace.py --project "$PROJECT" set-model supervisor opencode/big-pickle
+python3 scripts/workspace.py profile free-opencode
+python3 scripts/workspace.py --project "$PROJECT" models
+```
+
+Restore any prior custom global/project model assignments from the backups if desired; the profile resets the managed global routes, not project JSON. Close active hybrid sessions, restart service and confirm the free catalog before new work. Free-only policy blocks normal OpenAI routing but is not a plugin sandbox. If you leave an OpenAI project override configured, the JSON preview flags its global deny; remove it rather than rely on fallback.

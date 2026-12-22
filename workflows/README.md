@@ -150,3 +150,9 @@ Open OpenCode independently in each directory with the correct model/role and pe
 | BLOCKED | No model, scope conflict, quota, denied access, missing evidence | Stop, inspect, ask human |
 
 Quota fallback is manual and fail-narrow, not silently paid. Step budgets are per model turn, so only human oversight plus real workflow enforcement can enforce a run-wide maximum. For automated state machines implement and test a controller through V2's documented API only when required; do not confuse prompts with real state. See [profiles](../profiles/README.md) and [security](../docs/security-and-cost.md).
+
+## Stage ledger and mandatory completion barriers
+
+Use the agent/session's actual terminal report/idle completion as a prerequisite, not its launch result. Track `stage | session ID | dependency | state | baseline | owned paths`. If Debugger is still RUNNING, Tester must not start a dependent retest. Check the current worktree/loaded code before assuming a cached snapshot is stale; remediation needs evidence and approval. Count each repair dispatch against a task-wide budget, including review blockers; after correction repeat independent checks and review. If the final review has a known blocking finding, do not report PASS simply because tests passed.
+
+An independent reviewer can inspect code without shell access by design; explicitly distinguish review based on agent-reported test evidence from independently executed checks. If independent execution is a required gate and evidence is missing, BLOCKED. Use the owner's deterministic [Quality Gate](../scripts/README.md#machine-readable-gate-evidence) or trusted CI for actual commands and structured exits. For a live smoke checklist and model comparison method see [upgrade and validation](../docs/upgrade-and-validation.md).

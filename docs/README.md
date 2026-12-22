@@ -7,3 +7,5 @@
 5. [Troubleshooting](troubleshooting.md) — installation, model/agent routing, server context, MCP, permission and workflow failures.
 
 Specialized guides: [Global](../global/README.md), [Project](../project/README.md), [Agents](../global/agents/README.md), [Skills](../global/skills/README.md), [Commands](../global/commands/README.md), [MCP](../examples/mcp/README.md), [Plugins](../global/plugins/README.md), [Profiles](../profiles/README.md), [Workflows](../workflows/README.md), [Scripts](../scripts/README.md), [Tests](../tests/README.md).
+
+- [Upgrade and end-to-end validation](upgrade-and-validation.md): preserve existing configuration, preflight, project model routing, evidence gate, optional hybrid and model-evaluation checklist.

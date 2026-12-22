@@ -17,3 +17,5 @@ When adding a managed role, add its Markdown file, explicit default model, `ROLE
 ## What these tests cannot verify
 
 The OpenCode binary/server, actual subscription authentication, external model price/availability/quotas, agent adherence to prompts, effective policy in a user's complete environment, real multi-agent collaboration, external MCP and Ollama GPU execution require the [manual smoke checklist](../docs/compatibility.md). Passing offline tests and JSON Schema does not prove a runtime or billing guarantee.
+
+The hardening regression suite (`test_hardening.py`) exercises project override set/unset and source precedence, global deny and billing acknowledgment, dry runs, keep-config and project extension upgrades, Git boundary preflight, hybrid free-default/rollback, and independent gate JSON evidence (PASS, FAIL, BLOCKED, NOT RUN). Tests use temporary directories and do not invoke OpenCode or external models. For runtime testing see the [upgrade and validation checklist](../docs/upgrade-and-validation.md).

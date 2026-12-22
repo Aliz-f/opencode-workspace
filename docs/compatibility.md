@@ -57,3 +57,7 @@ Alternatively pass `--schema /path/to/config.json` with the exact official V2 sc
 - Check the signed-out free list and account policy. Never update security-critical code just because a new version accepts legacy aliases.
 - Test in a disposable repo before opening a real project with source or secrets. Test MCP/plugins independently.
 - Record version compatibility in this file, not just package name; retain the old setup until required checks pass.
+
+## Hardening regression checklist
+
+The offline helper tests now exercise project route source preview, last matching global provider policy, refusal of JSONC/ambiguous targets, project overrides and backups, keep-config/project-file upgrades, preflight, hybrid with free global default, and gate evidence including failure/NOT RUN. These checks do **not** prove actual live dependency ordering, session identity or account billing. Separately run the [upgrade and validation checklist](upgrade-and-validation.md) on your installed OpenCode version; record exact client/server version and a real terminal/session result. Verify the policy and child model in the UI when using hybrid.

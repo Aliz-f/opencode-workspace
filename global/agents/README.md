@@ -123,3 +123,6 @@ Subagents run asynchronously. An idle report can arrive multiple times as the ch
 | Step cap reached | Split task, report BLOCKED, and continue only with explicit user input. |
 
 Source: [Agents](https://opencode.ai/docs/agents/), [Permissions](https://opencode.ai/docs/permissions/), [Policies](https://opencode.ai/docs/policies/). See [workflows](../../workflows/README.md).
+
+### Observed handoff rules and evidence
+Supervisor tracks actual completion, not just session launch. Debugger must finish before Tester retests; after blocking review findings, repair and independently retest/re-review under the same budget. Reviewer and Supervisor retain their restricted shell rules: inspection and child-reported evidence are not independent shell execution. Ask the owner for a deterministic gate or trusted CI when independent execution is required. Every project-specific child should have an explicit verified free model if the parent uses a subscription model; add an explicit supervisor allow rule for its ID only when intended. See [upgrade and validation](../../docs/upgrade-and-validation.md).
