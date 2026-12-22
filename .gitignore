@@ -1,0 +1,17 @@
+# Local secret material and tool state
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.secret
+.secrets/
+auth.json
+credentials.json
+node_modules/
+__pycache__/
+.pytest_cache/
+.venv/
+.workspace-backups/
+*.log
+.DS_Store

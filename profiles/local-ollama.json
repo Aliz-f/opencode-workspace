@@ -1,0 +1,5 @@
+{
+  "description": "Local Ollama on loopback; pull the real local tag first, disable cloud in Ollama, then verify tools.",
+  "worker_model": "ollama/qwen3:4b",
+  "requires_acknowledgement": false
+}

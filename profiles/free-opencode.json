@@ -1,0 +1,5 @@
+{
+  "description": "Signed-out OpenCode free tier; do not connect a paid Console account.",
+  "worker_model": "opencode/big-pickle",
+  "requires_acknowledgement": false
+}

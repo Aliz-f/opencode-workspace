@@ -1,0 +1,4 @@
+{
+  "description": "Opt-in Google, Groq or OpenRouter provider with an exact manually verified no-charge model and account.",
+  "requires_acknowledgement": true
+}
