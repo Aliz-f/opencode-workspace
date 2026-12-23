@@ -133,6 +133,66 @@ class Installation(unittest.TestCase):
         backup, = (self.dest / ".workspace-backups").glob("*/opencode.json")
         self.assertEqual(workspace.read_json(backup), before)
 
+    def test_full_project_layout_is_neutral_and_idempotent(self):
+        project = self.root / "project"
+        project.mkdir()
+        self.assertEqual(run_quiet("init-project", str(project), "--dry-run"), 0)
+        self.assertEqual(list(project.iterdir()), [])
+        self.assertEqual(run_quiet("init-project", str(project)), 0)
+        native = project / ".opencode"
+        for name in ("agents", "commands", "skills", "plugins", "themes"):
+            self.assertTrue((native / name / ".gitkeep").is_file())
+        for guide in (ROOT / "project/.opencode/workspace").rglob("GUIDE.md"):
+            self.assertEqual((native / "workspace" / guide.relative_to(ROOT / "project/.opencode/workspace")).read_bytes(), guide.read_bytes())
+        config = workspace.read_json(project / "opencode.json")
+        self.assertEqual(config["mcp"]["servers"], {})
+        for key in ("agents", "commands", "providers", "references"):
+            self.assertEqual(config[key], {})
+        for key in ("permissions", "policies", "plugins", "instructions"):
+            self.assertEqual(config[key], [])
+        for key in ("model", "default_agent", "warming", "automations", "worktree"):
+            self.assertNotIn(key, config)
+        self.assertFalse(any((native / "plugins").glob("*.js")))
+        self.assertFalse(any((native / "agents").glob("*.md")))
+        self.assertEqual(run_quiet("init-project", str(project)), 0)
+        self.assertFalse((project / ".workspace-backups").exists())
+
+    def test_layout_only_preserves_every_existing_file_and_nested_jsonc(self):
+        project = self.root / "project"
+        native = project / ".opencode"
+        (native / "commands").mkdir(parents=True)
+        (native / "workspace/models").mkdir(parents=True)
+        existing = {
+            project / "AGENTS.md": "Owner instructions",
+            native / "opencode.jsonc": '{// owner settings\n"model":"custom/model"}',
+            native / "commands/project-check.md": "Personal command",
+            native / "workspace/models/GUIDE.md": "Personal notes",
+        }
+        for path, content in existing.items():
+            path.write_text(content)
+        self.assertEqual(run_quiet("init-project", str(project), "--layout-only", "--dry-run"), 0)
+        self.assertFalse((native / "themes").exists())
+        self.assertEqual(run_quiet("init-project", str(project), "--layout-only"), 0)
+        for path, content in existing.items():
+            self.assertEqual(path.read_text(), content)
+        self.assertFalse((project / "opencode.json").exists())
+        self.assertFalse((native / "skills/project-context/SKILL.md").exists())
+        self.assertTrue((native / "themes/.gitkeep").exists())
+        self.assertTrue((native / "workspace/mcp/GUIDE.md").exists())
+        self.assertFalse((project / ".workspace-backups").exists())
+        self.assertEqual(run_quiet("init-project", str(project), "--layout-only", "--replace"), 1)
+
+    def test_layout_only_symlink_conflict_does_not_partially_write(self):
+        project = self.root / "project"
+        native = project / ".opencode"
+        native.mkdir(parents=True)
+        outside = self.root / "outside"
+        outside.mkdir()
+        (native / "themes").symlink_to(outside, target_is_directory=True)
+        self.assertEqual(run_quiet("init-project", str(project), "--layout-only"), 1)
+        self.assertEqual(list(outside.iterdir()), [])
+        self.assertFalse((native / "workspace").exists())
+
     def test_project_install_and_collision(self):
         project = self.root / "project"
         project.mkdir()

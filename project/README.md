@@ -12,17 +12,58 @@ python3 scripts/workspace.py init-project ~/dev/my-project
 
 The target must already exist. The helper copies `AGENTS.md`, `opencode.json`, and the contents of `.opencode/` excluding explanatory READMEs. It refuses to overwrite different files or introduce a rival `.opencode/opencode.json(c)` config. If project config already exists, merge relevant fields manually. `--replace` creates a backup but should not be used casually on a populated repository. The installer does not change Git configuration or install dependencies.
 
+### Complete project layout
+
 ```text
 my-project/
-  AGENTS.md
-  opencode.json
-  .opencode/
-    commands/project-check.md
-    skills/project-context/SKILL.md
-    agents/          # create as needed
-    plugins/         # only if reviewed; not preinstalled
-  ... actual project files ...
+├── AGENTS.md
+├── opencode.json
+└── .opencode/
+    ├── agents/
+    ├── commands/
+    │   └── project-check.md
+    ├── skills/
+    │   └── project-context/SKILL.md
+    ├── plugins/
+    ├── themes/
+    └── workspace/
+        ├── GUIDE.md
+        ├── agents/
+        ├── automation/
+        ├── backup/
+        ├── commands/
+        ├── config/
+        ├── formatting/
+        ├── instructions/
+        ├── mcp/
+        ├── media-search/
+        ├── models/
+        ├── permissions/
+        ├── plugins/
+        ├── policies/
+        ├── profiles/
+        ├── providers/
+        ├── references/
+        ├── skills/
+        ├── themes/
+        ├── tools/
+        ├── validation/
+        ├── workflows/
+        └── worktrees/
 ```
+
+The five native extension directories are present even when empty (Git-tracked .gitkeep markers). The workspace subdirectory is **inert documentation and draft storage**, not an additional OpenCode discovery location. Each section contains a GUIDE.md explaining its real config field/path and management commands. [Browse the section index](.opencode/workspace/GUIDE.md).
+
+The selected root JSON contains empty maps for agents, commands, providers, references and MCP servers, plus empty ordered lists for plugins, permissions, policies and instructions. No project model, provider credential, executable plugin, MCP server, extra authorization or theme selection is installed. Other options are deliberately unset so global settings remain inherited. The default project check and context skill remain unchanged. V2 themes use a separate terminal-client selection, not an opencode.json theme key.
+
+### Add the layout to an existing project (no replacement)
+
+```bash
+python3 scripts/workspace.py init-project /path/to/project --layout-only --dry-run
+python3 scripts/workspace.py init-project /path/to/project --layout-only
+```
+
+This adds only missing markers and guides. It does not touch any existing file (including customized guides), any JSON/JSONC config, AGENTS.md, commands or skills. It does not create missing active configs or install project-check/project-context in layout-only mode. Symlink/path conflicts are refused in preflight. Use normal init for a fresh project; do not combine layout-only with --replace.
 
 ## 1. Set instructions
 

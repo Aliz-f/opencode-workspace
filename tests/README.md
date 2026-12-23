@@ -21,3 +21,5 @@ The OpenCode binary/server, actual subscription authentication, external model p
 The hardening regression suite (`test_hardening.py`) exercises project override set/unset and source precedence, global deny and billing acknowledgment, dry runs, keep-config and project extension upgrades, Git boundary preflight, hybrid free-default/rollback, and independent gate JSON evidence (PASS, FAIL, BLOCKED, NOT RUN). Tests use temporary directories and do not invoke OpenCode or external models. For runtime testing see the [upgrade and validation checklist](../docs/upgrade-and-validation.md).
 
 The manager suite additionally checks scoped CRUD, registry, ordered rules, disabled-by-default MCP, explicit acknowledgment, dry-run, schema enforcement, backup restore, scope isolation and interactive commands. See [manager guide](../docs/workspace-manager.md).
+
+Project layout regression tests verify the complete neutral directory tree, dry-run, idempotence, preservation of existing JSONC and customized files, and refusal of symlink conflicts without partial installation.

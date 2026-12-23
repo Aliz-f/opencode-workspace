@@ -240,3 +240,7 @@ python3 "$WS" --project "$PROJECT" backup restore BACKUP_ID --acknowledge-risk
 ```
 
 Manager backup records contain original bytes (or an absent-file marker), relative target and SHA-256 integrity hashes. They live under the global private .workspace-backups/manager store; project records are separated by a scope hash. Restore refuses an unexpected current target hash unless --replace is explicitly supplied; it creates a new backup of the current state first. Keep records private; old installer and legacy route backups remain in their original locations and require manual restoration. No account credentials are managed. Restart OpenCode after changes only when idle; verify actual model/account, extension state, and permissions in a fresh session. Doctor is a static check, not an authenticated provider test or OS sandbox.
+
+## Complete project scaffold
+
+Normal init-project creates the five native extension directories and the inert workspace management section guides (including MCP, providers, policies, models, profiles and workflow drafts). For an existing project use `init-project PATH --layout-only --dry-run`, then omit dry-run. This never modifies an existing config or prompt. See [project layout](../project/README.md#complete-project-layout).

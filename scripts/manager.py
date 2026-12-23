@@ -642,7 +642,7 @@ def run(args):
         if not scope.layers:
             raise ValueError("No installed global config; install-global first.")
         ws.routing_notice(scope.layers[0][1])
-        for name in ("agents", "skills", "commands", "plugins"):
+        for name in ("agents", "skills", "commands", "plugins", "themes", *(("workspace",) if scope.project else ())):
             path = scope.extensions / name
             ws.assert_safe_destination(scope.root, path)
             if path.exists() and not path.is_dir():

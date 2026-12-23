@@ -39,7 +39,7 @@ python3 scripts/workspace.py init-project "$PROJECT" --keep-project-files --repl
 python3 scripts/workspace.py init-project "$PROJECT" --keep-project-files --replace
 ```
 
-Use the actual project path on your machine. `--keep-project-files` excludes root `AGENTS.md` and `opencode.json`, and does not change nested config. It refreshes the shipped `project-check` command and `project-context` skill only; custom versions at those exact paths still need manual merge if you want to keep them. If you use Git, exclude `.workspace-backups/` and check `git status` before committing. A new project still needs the ordinary `init-project` command.
+Use the actual project path on your machine. `--keep-project-files` excludes root `AGENTS.md` and `opencode.json`, and does not change nested config. It refreshes shipped extension templates, including the `project-check` command, `project-context` skill and layout guides; custom versions at those exact paths still need manual merge if you want to keep them. If you use Git, exclude `.workspace-backups/` and check `git status` before committing. A new project still needs the ordinary `init-project` command.
 
 Complete active sessions before restarting the shared service:
 
@@ -133,3 +133,7 @@ Finish active sessions. Restore only affected backed-up files after comparing th
 ## Workspace Manager upgrade
 
 After pulling, the grouped CLI is available immediately; no template replacement is required for it. Run the tests and `python3 scripts/workspace.py --global doctor`. See the [manager guide](workspace-manager.md) for all operations and recovery.
+
+## Add the full project layout without replacing settings
+
+From the checkout run `python3 scripts/workspace.py init-project "$PROJECT" --layout-only --dry-run` and repeat without dry-run. It adds only missing markers and guides, not active definitions or config values. Existing JSON/JSONC, AGENTS.md, prompts, and customized guides are preserved. See [project layout](../project/README.md#complete-project-layout).

@@ -102,3 +102,7 @@ Optional `--report` reserves a new private JSON file before any check; will not 
 ## Scoped Workspace Manager
 
 The new grouped commands support both scopes, optional local schema validation, project registration, and private reversible backups. See the [complete command reference and examples](../docs/workspace-manager.md). Existing flat commands remain available.
+
+### Add missing project layout only
+
+Use `python3 scripts/workspace.py init-project PATH --layout-only --dry-run` then omit dry-run. This never updates existing files, creates a new active config, or refreshes prompts. The five native directories and inert section guides are installed additively. Cannot combine with --replace or --keep-project-files. See [layout](../project/README.md#complete-project-layout).

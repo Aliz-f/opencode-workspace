@@ -1,8 +1,14 @@
 {
   "$schema": "https://opencode.ai/config.json",
+  "agents": {},
+  "commands": {},
+  "providers": {},
   "mcp": {
     "servers": {}
   },
+  "plugins": [],
+  "permissions": [],
+  "policies": [],
   "instructions": [],
-  "policies": []
+  "references": {}
 }

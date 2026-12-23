@@ -134,9 +134,13 @@ def sibling_check(path):
             raise ValueError(f"Conflicting config {other}; merge manually rather than loading two configs.")
 
 
-def install_files(source, dest, replace=False, dry_run=False, keep_config=False, keep_project_files=False):
+def install_files(source, dest, replace=False, dry_run=False, keep_config=False, keep_project_files=False, layout_only=False):
     """Copy only deployable templates; preflight all conflicts before modifying any file."""
     files = sorted(p for p in source.rglob("*") if p.is_file() and p.name not in {"README.md", ".workspace-projects.json"} and not {"examples", ".workspace-backups", "__pycache__"}.intersection(p.relative_to(source).parts))
+    if layout_only:
+        # Add inert scaffold markers/guides only; never refresh prompts or configs.
+        files = [file for file in files if (file.name == "GUIDE.md" and file.relative_to(source).is_relative_to(Path(".opencode/workspace"))) or (file.name == ".gitkeep" and file.relative_to(source).parent in {Path(".opencode") / name for name in ("agents", "commands", "skills", "plugins", "themes")})]
+        print("Adding missing layout files only; existing files are preserved.")
     if keep_config:
         if not any((dest / name).is_file() for name in ("opencode.json", "opencode.jsonc")):
             raise ValueError("--keep-config requires an existing installed config; install normally first.")
@@ -150,6 +154,8 @@ def install_files(source, dest, replace=False, dry_run=False, keep_config=False,
         target = dest / file.relative_to(source)
         assert_safe_destination(dest, target)
         sibling_check(target)
+        if layout_only and target.exists() and target.is_file():
+            continue
         if target.exists() and (not target.is_file() or target.read_bytes() != file.read_bytes()):
             if not replace or not target.is_file():
                 conflicts.append(str(target))
@@ -459,6 +465,7 @@ def main(argv=None):
     p = commands.add_parser("init-project", help="Copy the technology-neutral project scaffold")
     p.add_argument("directory", type=Path)
     p.add_argument("--keep-project-files", action="store_true", help="Refresh project extensions only; preserve AGENTS.md and main config")
+    p.add_argument("--layout-only", action="store_true", help="Add missing section directories/guides only; never replace any existing file")
     for sub in (g, p):
         sub.add_argument("--replace", action="store_true", help="Back up and replace differing files")
         sub.add_argument("--dry-run", action="store_true")
@@ -528,9 +535,11 @@ def main(argv=None):
         elif args.command == "init-project":
             dest = project_root(args.directory)
             # Never silently introduce a root config that competes with an existing .opencode config.
-            if not args.keep_project_files and any((dest / ".opencode" / f).exists() for f in ("opencode.json", "opencode.jsonc")):
+            if args.layout_only and (args.replace or args.keep_project_files):
+                raise ValueError("--layout-only already preserves every existing file; do not combine with --replace or --keep-project-files.")
+            if not args.keep_project_files and not args.layout_only and any((dest / ".opencode" / f).exists() for f in ("opencode.json", "opencode.jsonc")):
                 raise ValueError("Existing .opencode config; merge the template manually.")
-            install_files(ROOT / "project", dest, args.replace, args.dry_run, keep_project_files=args.keep_project_files)
+            install_files(ROOT / "project", dest, args.replace, args.dry_run, keep_project_files=args.keep_project_files, layout_only=args.layout_only)
         else:
             path = active_file(args).expanduser().absolute()
             assert_safe_destination(path.parent, path)

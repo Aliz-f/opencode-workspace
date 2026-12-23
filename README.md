@@ -180,3 +180,7 @@ Default model routes prefer free models; provider/account selection is unrestric
 ## Workspace Manager
 
 Manage both global and project configuration, agents, skills, MCP, providers, plugins, policies, commands, profiles and backups with the new scoped CLI. Start with `python3 scripts/workspace.py interactive` or `python3 scripts/workspace.py --help`. See the [complete Workspace Manager guide](docs/workspace-manager.md). Existing installations do not need to be reinstalled.
+
+### Complete project layout
+
+Every new project now includes all five native V2 extension directories and a documented set of organizational sections under `.opencode/workspace/`. See the [complete layout](project/README.md#complete-project-layout). Existing projects can receive missing folders/guides without any replacement: `python3 scripts/workspace.py init-project PATH --layout-only` (preview with --dry-run).
