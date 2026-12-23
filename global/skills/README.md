@@ -102,3 +102,5 @@ Use `skill.use` policy to deny a skill more broadly. Policies are binary and can
 5. Update the relevant README description so future users know its intended use.
 
 Official reference: [OpenCode Skills V2](https://opencode.ai/docs/skills/). Also see [scope](../../docs/scope-and-customization.md) and [commands](../commands/README.md).
+
+For corresponding scoped CLI commands, dry-runs and backups, see the [Workspace Manager guide](../../docs/workspace-manager.md).

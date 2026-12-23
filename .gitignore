@@ -15,3 +15,5 @@ __pycache__/
 .workspace-backups/
 *.log
 .DS_Store
+
+.workspace-projects.json

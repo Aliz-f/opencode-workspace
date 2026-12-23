@@ -55,3 +55,5 @@ OpenCode V2 allows shell output interpolation in command templates. This reposit
 6. Document how to use it in [workflows](../../workflows/README.md). Never automatically merge, push or release.
 
 Reference: [OpenCode Commands V2](https://opencode.ai/docs/commands/), [Agents](https://opencode.ai/docs/agents/).
+
+For corresponding scoped CLI commands, dry-runs and backups, see the [Workspace Manager guide](../../docs/workspace-manager.md).

@@ -76,3 +76,7 @@ Install refuses differing files. For an intentional replacement, `install-global
 Source: [OpenCode config](https://opencode.ai/docs/config/), [model selection](https://opencode.ai/docs/models/), [instructions](https://opencode.ai/docs/instructions/).
 
 Already installed? Use `install-global --keep-config --replace --dry-run` before updating reusable prompts. See [upgrade guide](../docs/upgrade-and-validation.md) for preserving the installed main config and reviewing any locally customized template files.
+
+## Workspace Manager
+
+For global CRUD, model routing, config inspection, extension imports and backups, use `python3 scripts/workspace.py --global interactive` from the checkout or the [manager guide](../docs/workspace-manager.md).

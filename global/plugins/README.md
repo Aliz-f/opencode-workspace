@@ -30,3 +30,5 @@ Illustrative config (choose a real reviewed package and version; do not paste a 
 | Audit logging | Scoped access, retention, redaction, no credentials. |
 
 Current repo uses native configuration/agents, prompt commands and `scripts/gate.py` for deterministic command checks; it does not pretend that these extensions exist. Build them only when measurements show a real need. Test in isolation; a plugin should not be required for the initial workflow.
+
+For corresponding scoped CLI commands, dry-runs and backups, see the [Workspace Manager guide](../../docs/workspace-manager.md).

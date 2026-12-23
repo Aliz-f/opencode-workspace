@@ -180,3 +180,7 @@ python3 scripts/workspace.py --project "$PROJECT" models
 ```
 
 Restore any prior custom global/project model assignments from the backups if desired; the profile resets the managed global routes, not project JSON. Close active hybrid sessions, restart service and confirm the free catalog before new work. The free profile does not block OpenAI or other providers. Remove or restore paid project overrides and verify the actual selected account and model; disconnect paid accounts if appropriate. Where explicit provider blocking is required, apply separate owner-managed policy or network/billing controls.
+
+## Project profiles
+
+All profiles can also be applied with `--project PATH profile NAME`. A project profile changes its managed model assignments (and local Ollama endpoint if applicable), preserving project policy and global config. Matching JSON denies still block a route. Preview before applying, especially if you have custom role models. See the [manager guide](../docs/workspace-manager.md).

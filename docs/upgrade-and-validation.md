@@ -129,3 +129,7 @@ For each run record date, OpenCode client/server version, actual model ID/varian
 ## Rollback
 
 Finish active sessions. Restore only affected backed-up files after comparing them with current customizations; don't overwrite new user changes. Restart/fresh session. To restore free default assignments, apply the free profile deliberately (it resets managed global routes; record custom choices first) and remove or restore any project paid overrides. This does not disable providers; use separate deliberate global/managed deny rules or disconnect accounts if blocking is needed. A later profile or migration will replace custom user-level routing rules. Confirm the live model catalog and account state before sending another prompt. No automatic push, merge, or account change occurs.
+
+## Workspace Manager upgrade
+
+After pulling, the grouped CLI is available immediately; no template replacement is required for it. Run the tests and `python3 scripts/workspace.py --global doctor`. See the [manager guide](workspace-manager.md) for all operations and recovery.

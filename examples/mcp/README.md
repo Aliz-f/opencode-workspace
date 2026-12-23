@@ -105,3 +105,5 @@ Add to existing policy array: do not replace unrelated provider/spending rules. 
 | Context explosion | enable only necessary servers/tools; consider small outputs or no MCP for local models |
 
 Official source: [MCP servers](https://opencode.ai/docs/mcp-servers/), [Permissions](https://opencode.ai/docs/permissions/), [Policies](https://opencode.ai/docs/policies/). Example files are schema-valid but intentionally disabled and not live-connected during repository validation.
+
+For corresponding scoped CLI commands, dry-runs and backups, see the [Workspace Manager guide](../../docs/workspace-manager.md).

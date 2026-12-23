@@ -176,3 +176,7 @@ Default model routes prefer free models; provider/account selection is unrestric
 ## Upstream links
 
 [OpenCode docs](https://opencode.ai/docs/) · [Configuration schema](https://opencode.ai/config.json) · [Models](https://opencode.ai/docs/models/) · [Agent docs](https://opencode.ai/docs/agents/) · [Policies](https://opencode.ai/docs/policies/) · [V1 migration](https://opencode.ai/docs/migrate-v1/) · [Console pricing](https://opencode.ai/docs/console/models/)
+
+## Workspace Manager
+
+Manage both global and project configuration, agents, skills, MCP, providers, plugins, policies, commands, profiles and backups with the new scoped CLI. Start with `python3 scripts/workspace.py interactive` or `python3 scripts/workspace.py --help`. See the [complete Workspace Manager guide](docs/workspace-manager.md). Existing installations do not need to be reinstalled.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Install the templates and change OpenCode V2 model routes without inference calls."""
+"""Manage scoped OpenCode V2 configuration and model routes without inference calls."""
 import argparse
 import json
 import os
@@ -136,7 +136,7 @@ def sibling_check(path):
 
 def install_files(source, dest, replace=False, dry_run=False, keep_config=False, keep_project_files=False):
     """Copy only deployable templates; preflight all conflicts before modifying any file."""
-    files = sorted(p for p in source.rglob("*") if p.is_file() and p.name != "README.md" and not {"examples", ".workspace-backups", "__pycache__"}.intersection(p.relative_to(source).parts))
+    files = sorted(p for p in source.rglob("*") if p.is_file() and p.name not in {"README.md", ".workspace-projects.json"} and not {"examples", ".workspace-backups", "__pycache__"}.intersection(p.relative_to(source).parts))
     if keep_config:
         if not any((dest / name).is_file() for name in ("opencode.json", "opencode.jsonc")):
             raise ValueError("--keep-config requires an existing installed config; install normally first.")
@@ -447,9 +447,12 @@ def project_preflight(directory, allow_no_git=False, config_dir=None):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config-dir", type=Path, help="Override installed global directory (normally ~/.config/opencode)")
+    parser.add_argument("--schema-file", type=Path, help="Local official V2 schema for manager validation")
     scope = parser.add_mutually_exclusive_group()
+    scope.add_argument("--global", dest="global_scope", action="store_true", help="Explicitly select installed global scope (default)")
     scope.add_argument("--source", action="store_true", help="Edit the checked-out global/opencode.json instead of installed config")
     scope.add_argument("--project", type=Path, help="Use an explicit project directory for routes or preflight")
+    scope.add_argument("--project-id", help="Select a path registered by project add")
     commands = parser.add_subparsers(dest="command", required=True)
     g = commands.add_parser("install-global", help="Copy safe global templates")
     g.add_argument("--keep-config", action="store_true", help="Upgrade prompts/skills/commands without touching the installed main config")
@@ -474,16 +477,46 @@ def main(argv=None):
     pre = commands.add_parser("preflight", help="Read-only project boundary and Git baseline check (project only)")
     pre.add_argument("--allow-no-git", action="store_true", help="Explicitly accept a non-Git project; no automatic git init")
     prof = commands.add_parser("profile", help="Apply a documented routing profile")
-    prof.add_argument("name", choices=("free-opencode", "local-ollama", "hybrid-plus", "verified-cloud"))
+    prof.add_argument("name", choices=("list", "free-opencode", "local-ollama", "hybrid-plus", "verified-cloud"))
     prof.add_argument("--model", help="Worker model ID; mandatory for verified-cloud")
     prof.add_argument("--supervisor-model", help="Required for hybrid-plus unless --free-default is used")
     prof.add_argument("--free-default", action="store_true", help="Hybrid only: keep all managed global agents free; all providers remain open")
     prof.add_argument("--acknowledge-billing", action="store_true")
     prof.add_argument("--dry-run", action="store_true")
+    import manager
+    manager.register(commands)
     args = parser.parse_args(argv)
     try:
+        if args.project_id:
+            registry = (args.config_dir or GLOBAL).expanduser().absolute() / ".workspace-projects.json"
+            assert_safe_destination(registry.parent, registry)
+            entries = read_json(registry)
+            if args.project_id not in entries:
+                raise ValueError("Unknown project ID; see project list.")
+            args.project = Path(entries[args.project_id])
+        if args.command in manager.GROUPS and args.command != "profile":
+            return manager.run(args)
+        if args.command == "profile" and args.name == "list":
+            for profile in sorted((ROOT / "profiles").glob("*.json")):
+                print(profile.stem, read_json(profile).get("description", ""))
+            return 0
+        if args.project and args.command == "profile":
+            # Project profile changes managed routes only, never provider policies in either scope.
+            selected = manager.Scope(args)
+            previous = selected.config.get("policies")
+            profile_config(selected.config, args.name, args.model, args.supervisor_model, args.acknowledge_billing, args.free_default)
+            if previous is None:
+                selected.config.pop("policies", None)
+            else:
+                selected.config["policies"] = previous
+            for model in {selected.config["model"], *(entry["model"] for name, entry in selected.config["agents"].items() if name in (*ROLES, *BUILTINS))}:
+                if provider_decision(project_policy_preview(selected.layers), model.split("/", 1)[0]) == "deny":
+                    raise ValueError("Project profile model is denied by JSON policy; inspect before proceeding.")
+            selected.save()
+            print("Project profile changed only local model assignments and applicable profile endpoint; global settings unchanged.")
+            return 0
         if args.project and args.command not in {"models", "set-model", "unset-model", "preflight"}:
-            raise ValueError("--project supports models, set-model, unset-model and preflight; profiles and open-providers are global only.")
+            raise ValueError("--project supports models, set-model, unset-model and preflight; open-providers is global only.")
         if args.command in {"unset-model", "preflight"} and not args.project:
             raise ValueError(f"{args.command} requires --project /path/to/project before the subcommand.")
         if args.command == "preflight":

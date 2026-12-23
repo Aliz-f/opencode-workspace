@@ -41,7 +41,7 @@ Merge this fragment into the **project** `opencode.json` after verifying the exa
 }
 ```
 
-To reassign the supervisor, set both `model` and `agents.supervisor.model`; keep worker models explicit. New sessions and command model resolution differ from an already-open session. A project may choose a different allowed free model, but cannot lift a global policy deny. To add an otherwise disallowed provider, change the global profile intentionally. [Profiles](../profiles/README.md) explains how.
+To reassign the supervisor, set both `model` and `agents.supervisor.model`; keep worker models explicit. New sessions and command model resolution differ from an already-open session. A project may choose a different allowed free model, but cannot lift a global policy deny. If a custom global policy denies the provider, inspect it and deliberately adjust the relevant policy; global profiles and open-providers reset routing rules. [Profiles](../profiles/README.md) explains how.
 
 ## 3. Add or override a project agent
 
@@ -148,3 +148,7 @@ The project scaffold stays stack-neutral. See [complete practical workflow](../d
 ## Existing projects: upgrade and model overrides
 
 Use the [upgrade guide](../docs/upgrade-and-validation.md) rather than reinitializing over your customized project. From the workspace checkout run `python3 scripts/workspace.py --project /path/to/project preflight` and `python3 scripts/workspace.py --project /path/to/project models`. The latter reports JSON sources, not actual session identity; prior session selections or Markdown/managed config may differ. To explicitly switch a project role use `--project /path/to/project set-model ROLE PROVIDER/MODEL --dry-run` then omit dry-run. To inherit again use `unset-model ROLE`. Custom role must be defined and supervisor permission granted separately. Project route changes never edit the global policy. Existing projects inherit the global wildcard allows, which take precedence over project routing denies. No project-specific allowlist or reinitialization is required. Review [script details](../scripts/README.md) and [scope](../docs/scope-and-customization.md).
+
+## Workspace Manager
+
+Use `python3 scripts/workspace.py --project /path/to/project interactive` for scoped configuration, custom agents, skills, MCP, commands and profiles without replacing global configuration. See the [manager guide](../docs/workspace-manager.md).

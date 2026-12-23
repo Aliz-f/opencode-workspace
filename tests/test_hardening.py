@@ -110,7 +110,7 @@ class WorkspaceHardening(unittest.TestCase):
         self.assertEqual(self.run_ws("profile", "hybrid-plus", "--supervisor-model", "openai/test", "--acknowledge-billing")[0], 0)
         self.assertEqual(self.run_project("set-model", "supervisor", "openai/test")[0], 1)
         self.assertEqual(self.run_project("set-model", "supervisor", "openai/test", "--acknowledge-billing")[0], 0)
-        self.assertEqual(self.run_project("profile", "free-opencode")[0], 1)
+        self.assertEqual(self.run_project("profile", "free-opencode")[0], 0)
 
     def test_refuse_home_and_symlink_on_project_install_and_routes(self):
         self.assertEqual(self.run_ws("init-project", str(Path.home()), "--dry-run")[0], 1)
